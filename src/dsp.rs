@@ -1,0 +1,277 @@
+//! Mic clean-up. Works on 10 ms mono frames at 48 kHz. Only the mic goes through here.
+use nnnoiseless::DenoiseState;
+use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex32};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+pub const FRAME: usize = 480;
+pub const RATE: f32 = 48000.;
+const CEILING: f32 = 0.891; // -1 dBFS
+
+/// Every control is 0 (off) to 1 (strongest).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CleanSettings {
+    pub noise: f32,
+    pub breath: f32,
+    pub rumble: f32,
+    pub echo: f32,
+    pub even: f32,
+}
+impl CleanSettings {
+    pub const OFF: Self = Self { noise: 0., breath: 0., rumble: 0., echo: 0., even: 0. };
+    pub const NATURAL: Self = Self { noise: 0.7, breath: 0.3, rumble: 0.4, echo: 0., even: 0. };
+    pub const CLEAN: Self = Self { noise: 1., breath: 0.7, rumble: 0.6, echo: 0.3, even: 0. };
+    pub const NOISY_ROOM: Self = Self { noise: 1., breath: 1., rumble: 0.8, echo: 0.6, even: 0.3 };
+}
+impl Default for CleanSettings {
+    fn default() -> Self { Self::CLEAN }
+}
+
+fn db(v: f32) -> f32 { 10f32.powf(v / 20.) }
+/// Per-sample smoothing factor for a time constant in milliseconds.
+fn smooth(ms: f32) -> f32 { (-1000. / (ms * RATE)).exp() }
+
+#[derive(Default)]
+pub struct Biquad { b: [f32; 3], a: [f32; 2], z: [f32; 2] }
+impl Biquad {
+    pub fn high_pass(&mut self, hz: f32, q: f32) { self.pass(hz, q, 1.) }
+    pub fn low_pass(&mut self, hz: f32, q: f32) { self.pass(hz, q, -1.) }
+    fn pass(&mut self, hz: f32, q: f32, side: f32) {
+        let w = std::f32::consts::TAU * hz / RATE;
+        let (s, c) = w.sin_cos();
+        let al = s / (2. * q);
+        let a0 = 1. + al;
+        let b = (1. + side * c) / 2. / a0;
+        self.b = [b, -2. * side * b, b];
+        self.a = [-2. * c / a0, (1. - al) / a0];
+    }
+    pub fn run(&mut self, x: f32) -> f32 {
+        let y = self.b[0] * x + self.z[0];
+        self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
+        self.z[1] = self.b[2] * x - self.a[1] * y;
+        y
+    }
+}
+
+const BINS: usize = FRAME + 1;
+const ECHO_LAG: usize = 5; // frames: what is left after 50 ms counts as room echo
+const ECHO_DECAY: f32 = 0.178; // power left after 50 ms in a room with a 0.4 s decay
+
+/// Overlapping frames through the frequency domain; 10 ms of delay.
+pub struct Stft {
+    fwd: Arc<dyn RealToComplex<f32>>, inv: Arc<dyn ComplexToReal<f32>>,
+    win: Vec<f32>, prev: Vec<f32>, tail: Vec<f32>, buf: Vec<f32>,
+    spec: Vec<Complex32>, sf: Vec<Complex32>, si: Vec<Complex32>,
+}
+impl Stft {
+    pub fn new() -> Self {
+        let n = FRAME * 2;
+        let mut p = RealFftPlanner::<f32>::new();
+        let (fwd, inv) = (p.plan_fft_forward(n), p.plan_fft_inverse(n));
+        Self {
+            win: (0..n).map(|i| (std::f32::consts::PI * (i as f32 + 0.5) / n as f32).sin()).collect(),
+            prev: vec![0.; FRAME], tail: vec![0.; FRAME], buf: vec![0.; n],
+            spec: fwd.make_output_vec(), sf: fwd.make_scratch_vec(), si: inv.make_scratch_vec(), fwd, inv,
+        }
+    }
+    pub fn run(&mut self, x: &mut [f32; FRAME], edit: impl FnOnce(&mut [Complex32])) {
+        self.buf[..FRAME].copy_from_slice(&self.prev);
+        self.buf[FRAME..].copy_from_slice(x);
+        self.prev.copy_from_slice(x);
+        for (b, w) in self.buf.iter_mut().zip(&self.win) { *b *= w; }
+        // Lengths are fixed above, so the transforms cannot fail.
+        let _ = self.fwd.process_with_scratch(&mut self.buf, &mut self.spec, &mut self.sf);
+        edit(&mut self.spec);
+        self.spec[0].im = 0.;
+        self.spec[BINS - 1].im = 0.;
+        let _ = self.inv.process_with_scratch(&mut self.spec, &mut self.buf, &mut self.si);
+        let norm = 1. / (FRAME * 2) as f32;
+        for i in 0..FRAME {
+            x[i] = self.tail[i] + self.buf[i] * self.win[i] * norm;
+            self.tail[i] = self.buf[FRAME + i] * self.win[FRAME + i] * norm;
+        }
+    }
+}
+
+/// Late-reverb suppression: predicts the room's tail from the sound 50 ms earlier and lowers it.
+struct Dereverb { stft: Stft, power: Vec<f32>, past: Vec<Vec<f32>>, gain: Vec<f32>, at: usize }
+impl Dereverb {
+    fn new() -> Self { Self { stft: Stft::new(), power: vec![0.; BINS], past: vec![vec![0.; BINS]; ECHO_LAG], gain: vec![1.; BINS], at: 0 } }
+    fn run(&mut self, x: &mut [f32; FRAME], amount: f32) {
+        let floor = db(-18. * amount);
+        let over = 1. + 1.5 * amount;
+        let Self { stft, power, past, gain, at } = self;
+        stft.run(x, |spec| for k in 0..BINS {
+            let p = 0.5 * power[k] + 0.5 * spec[k].norm_sqr();
+            power[k] = p;
+            let late = ECHO_DECAY * std::mem::replace(&mut past[*at][k], p);
+            let g = if amount > 0. { (1. - over * late / (p + 1e-12)).max(0.).sqrt().max(floor) } else { 1. };
+            gain[k] = if g > gain[k] { g } else { 0.4 * gain[k] + 0.6 * g };
+            spec[k] *= gain[k];
+        });
+        *at = (*at + 1) % ECHO_LAG;
+    }
+}
+
+pub struct Cleaner {
+    hp: [Biquad; 2], hp_hz: f32,
+    rnn: Box<DenoiseState<'static>>, dry: [f32; FRAME],
+    dereverb: Dereverb,
+    gate: f32, hold: u32,
+    env: f32,
+    /// 0..1, how sure the detector is that this is a voice.
+    pub voice: f32,
+}
+impl Cleaner {
+    pub fn new() -> Self {
+        Self { hp: Default::default(), hp_hz: 0., rnn: DenoiseState::new(), dry: [0.; FRAME], dereverb: Dereverb::new(), gate: 1., hold: 0, env: 0., voice: 0. }
+    }
+    /// Constant 20 ms delay whatever the settings, so moving a slider never jumps.
+    pub fn process(&mut self, s: &CleanSettings, x: &mut [f32; FRAME]) {
+        for v in x.iter_mut() { *v = if v.is_finite() { v.clamp(-4., 4.) } else { 0. }; }
+        if s.rumble > 0. {
+            let hz = 40. + 80. * s.rumble;
+            if hz != self.hp_hz { self.hp_hz = hz; self.hp[0].high_pass(hz, 0.541); self.hp[1].high_pass(hz, 1.307); }
+            for v in x.iter_mut() { let y = self.hp[0].run(*v); *v = self.hp[1].run(y); }
+        }
+        let input = x.map(|v| v * 32768.);
+        let mut wet = [0.; FRAME];
+        self.voice = self.rnn.process_frame(&mut wet, &input);
+        for i in 0..FRAME {
+            let dry = std::mem::replace(&mut self.dry[i], x[i]);
+            x[i] = dry + (wet[i] / 32768. - dry) * s.noise;
+        }
+        self.dereverb.run(x, s.echo);
+
+        if self.voice > 0.6 { self.hold = 25 } else { self.hold = self.hold.saturating_sub(1) } // 250 ms
+        let target = if self.hold > 0 { 1. } else { db(-36. * s.breath) };
+        let k = smooth(if target > self.gate { 4. } else { 60. });
+        for v in x.iter_mut() { self.gate = target + (self.gate - target) * k; *v *= self.gate; }
+
+        if s.even > 0. {
+            let (att, rel) = (smooth(8.), smooth(160.));
+            let slope = 0.7 * s.even;
+            for v in x.iter_mut() {
+                let a = v.abs();
+                self.env = a + (self.env - a) * if a > self.env { att } else { rel };
+                let over = (20. * (self.env + 1e-6).log10() + 30.).max(0.);
+                *v *= db(slope * (12. - over)).min(db(slope * 12.));
+            }
+        }
+    }
+}
+
+/// Final safety on every output: never louder than -1 dBFS, no clicks.
+pub struct Limiter { gain: f32, rel: f32 }
+impl Limiter {
+    pub fn new() -> Self { Self { gain: 1., rel: smooth(120.) } }
+    /// Interleaved stereo, both sides turned down together.
+    pub fn process(&mut self, x: &mut [f32]) {
+        for f in x.chunks_exact_mut(2) {
+            for v in f.iter_mut() { if !v.is_finite() { *v = 0. } }
+            let need = (CEILING / f[0].abs().max(f[1].abs()).max(1e-9)).min(1.);
+            self.gain = need.min(1. + (self.gain - 1.) * self.rel);
+            f[0] *= self.gain;
+            f[1] *= self.gain;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn run(s: CleanSettings, x: &[f32]) -> Vec<f32> {
+        let mut c = Cleaner::new();
+        x.chunks_exact(FRAME).flat_map(|f| { let mut f: [f32; FRAME] = f.try_into().unwrap(); c.process(&s, &mut f); f }).collect()
+    }
+    fn sine(hz: f32, n: usize) -> Vec<f32> { (0..n).map(|i| 0.2 * (i as f32 * hz * std::f32::consts::TAU / RATE).sin()).collect() }
+    fn noise(n: usize) -> Vec<f32> { let mut r = 1u32; (0..n).map(|_| { r = r.wrapping_mul(1664525).wrapping_add(1013904223); (r >> 8) as f32 / 8388608. - 1. }).collect() }
+    fn level(x: &[f32]) -> f32 { 20. * ((x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt() + 1e-9).log10() }
+
+    #[test]
+    fn off_changes_nothing_but_time() {
+        let x: Vec<f32> = noise(48000).iter().map(|v| v * 0.1).collect();
+        let y = run(CleanSettings::OFF, &x);
+        let d = 2 * FRAME;
+        let worst = (d..48000).map(|i| (y[i] - x[i - d]).abs()).fold(0., f32::max);
+        assert!(worst < 1e-4, "{worst}");
+    }
+    #[test]
+    fn denoised_path_lines_up_with_the_dry_path() {
+        // Otherwise half-strength noise removal would sound hollow.
+        let x = noise(48000 * 2);
+        let mut c = Cleaner::new();
+        let (mut best, mut at) = (0., 0);
+        let y: Vec<f32> = x.chunks_exact(FRAME).flat_map(|f| { let i: [f32; FRAME] = std::array::from_fn(|k| f[k] * 3000.); let mut o = [0.; FRAME]; c.rnn.process_frame(&mut o, &i); o }).collect();
+        for d in 0..1500 { let s: f32 = (2000..8000).map(|i| y[i] * x[i - d]).sum(); if s > best { best = s; at = d; } }
+        assert_eq!(at, FRAME);
+    }
+    #[test]
+    fn rumble_goes_voice_range_stays() {
+        let s = CleanSettings { rumble: 1., ..CleanSettings::OFF };
+        let (low, mid) = (sine(40., 48000), sine(1000., 48000));
+        assert!(level(&run(s, &low)[9600..]) < level(&low) - 12.);
+        assert!((level(&run(s, &mid)[9600..]) - level(&mid)).abs() < 1.);
+    }
+    #[test]
+    fn steady_noise_drops() {
+        // The filter needs a few seconds to learn a steady noise, so only the last second counts.
+        let x: Vec<f32> = noise(48000 * 12).iter().map(|v| v * 0.02).collect();
+        let y = run(CleanSettings { noise: 1., ..CleanSettings::OFF }, &x);
+        assert!(level(&y[48000 * 11..]) < level(&x) - 10.);
+    }
+    #[test]
+    fn breath_noise_without_voice_drops() {
+        let x: Vec<f32> = noise(48000 * 2).iter().map(|v| v * 0.02).collect();
+        let y = run(CleanSettings { breath: 1., ..CleanSettings::OFF }, &x);
+        assert!(level(&y[72000..]) < level(&x) - 25.);
+    }
+    #[test]
+    fn room_tail_drops_but_the_start_stays() {
+        // 200 ms burst, then a 0.4 s room decay.
+        let x: Vec<f32> = noise(48000).iter().enumerate().map(|(i, v)| {
+            let t = i as f32 / RATE;
+            v * 0.2 * if t < 0.2 { 0. } else if t < 0.4 { 1. } else { 10f32.powf(-3. * (t - 0.4) / 0.4) }
+        }).collect();
+        let y = run(CleanSettings { echo: 1., ..CleanSettings::OFF }, &x);
+        let d = 2 * FRAME;
+        let part = |a: usize, b: usize| level(&y[a + d..b + d]) - level(&x[a..b]);
+        assert!(part(9600, 12000).abs() < 3., "start {}", part(9600, 12000));
+        assert!(part(24000, 33600) < -8., "tail {}", part(24000, 33600));
+    }
+    #[test]
+    fn bad_samples_stay_finite_and_under_the_ceiling() {
+        let mut x = noise(4800);
+        x[100] = f32::NAN; x[700] = f32::INFINITY; x[1300] = -1e30;
+        let y = run(CleanSettings::NOISY_ROOM, &x);
+        assert!(y.iter().all(|v| v.is_finite()));
+        let mut l = Limiter::new();
+        x.iter_mut().for_each(|v| *v *= 9.);
+        l.process(&mut x);
+        assert!(x.iter().all(|v| v.abs() <= CEILING + 1e-5));
+    }
+
+    /// Not a check: prints what each control does to a real recording. MIC_WAV=file cargo test -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn report_on_a_recording() {
+        let r = hound::WavReader::open(std::env::var("MIC_WAV").unwrap()).unwrap();
+        let x: Vec<f32> = r.into_samples::<i16>().map(|s| s.unwrap() as f32 / 32768.).step_by(2).collect();
+        for amp in [0.002, 0.02, 0.1] { for secs in [3, 12] {
+            let n: Vec<f32> = noise(48000 * secs).iter().map(|v| v * amp).collect();
+            let y = run(CleanSettings { noise: 1., ..CleanSettings::OFF }, &n);
+            println!("white noise {amp} {secs}s: {:.1} dB", level(&y[y.len() - 48000..]) - level(&n));
+        } }
+        let sets = [("off", CleanSettings::OFF), ("noise", CleanSettings { noise: 1., ..CleanSettings::OFF }), ("natural", CleanSettings::NATURAL), ("clean", CleanSettings::CLEAN), ("noisy", CleanSettings::NOISY_ROOM)];
+        let mut voice = vec![];
+        let mut c = Cleaner::new();
+        for f in x.chunks_exact(FRAME) { let mut f: [f32; FRAME] = f.try_into().unwrap(); c.process(&CleanSettings::OFF, &mut f); voice.push(c.voice); }
+        println!("voice  : {}", voice.chunks(50).map(|v| format!("{:4.1}", v.iter().sum::<f32>() / v.len() as f32)).collect::<String>());
+        for (n, s) in sets {
+            let t = std::time::Instant::now();
+            let y = run(s, &x);
+            println!("{n:7}: {}  cpu {:.2}% of a core", y.chunks(24000).map(|v| format!("{:4.0}", level(v).max(-99.))).collect::<String>(), t.elapsed().as_secs_f32() / (x.len() as f32 / RATE) * 100.);
+        }
+    }
+}

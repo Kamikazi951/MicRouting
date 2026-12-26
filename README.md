@@ -1,0 +1,106 @@
+<p align="center"><img src="assets/icon.png" width="112" alt="MicRouting icon"></p>
+<h1 align="center">MicRouting</h1>
+<p align="center">Your mic, your apps and your sounds, mixed into one virtual mic with wires you can see.<br>
+A light Windows audio router, soundboard and voice changer for Discord, games and calls. <b>About 4 MB of RAM</b> while it works in the background.</p>
+
+![The Routing page: a mic, Chrome, a soundboard and Discord wired to a virtual mic, headphones and a recorder](docs/screens/1-routing.png)
+
+> **Early version.** Tested on one Windows 11 PC so far.
+
+## What it does
+
+- **Routing.** Drag a wire from your mic or any app to the virtual mic. Click a wire to switch it off. Arrows move only when sound really passes.
+- **Voice filters.** Removes background noise, keyboard, breath, rumble and room echo. Everything runs on your PC.
+- **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
+- **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
+- **Recorder.** Record your friends, your mic or a single app. Choose the folder and the quality.
+- **Hear yourself** live, or record five seconds and compare before and after. Only you hear it.
+- **Stays out of the way.** Close the window and it keeps working beside the clock. It can start with Windows.
+
+| Filters | Effects |
+|---|---|
+| ![Voice filters](docs/screens/2-clean-voice.png) | ![Voice effects](docs/screens/5-effects.png) |
+| **Soundboard** | **Recorder** |
+| ![Soundboard](docs/screens/6-soundboard.png) | ![Recorder](docs/screens/3-recorder.png) |
+
+The pictures use a test signal and sample names.
+
+## It watches the small things
+
+- **One button mutes your mic** in every program that uses the virtual mic, and in recordings. Discord's own mute stops only Discord.
+- **It tells you when a voice app still uses your real mic**, where filters, effects and that mute cannot reach.
+- **Testing your voice is private.** While you listen to yourself or record a test, nothing goes to the virtual mic.
+- **It tells you when your mic is gone.** Voice apps cannot notice that the virtual mic went silent; MicRouting can.
+- **It warns you when Windows sends all your PC's sound to your friends**, which often happens right after installing VB-CABLE, and fixes it with one click.
+- **A browser wired to your friends is switched off at the next start**, so a private tab is never shared by surprise.
+- **Your real mic comes back** as the Windows default when you quit MicRouting or shut down the PC.
+- **The recorder says who is in the file** and who is not.
+
+## How light is it?
+
+Measured on 26 December 2026 with version 0.1.0, on a Ryzen 9 5950X (32 threads), Windows 11, with the mic running and all the default filters on.
+
+| State | RAM | CPU |
+|---|---|---|
+| Started with Windows, no window | **3–4 MB** | 0.1–0.3 % of the PC |
+| Window open | **about 100 MB** | 0.1–0.3 % of the PC |
+| Window closed again | **3–4 MB** | 0.1–0.3 % of the PC |
+
+RAM is what Task Manager shows (private working set). CPU is about 3 to 9 % of one core; on a PC with fewer cores its share of the whole PC is larger. Most of the memory of the open window belongs to the graphics driver. After the window closes, Windows takes back what is no longer used; the program still has about 100 MB reserved, which does not sit in your RAM.
+
+**Compare it yourself.** Numbers from different PCs cannot be compared fairly, so this page does not claim to be "X times lighter" than another program. Open MicRouting and the program you use now, then run this in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File docs\measure.ps1 MicRouting,Discord
+```
+
+It adds up every process whose name starts with what you typed.
+
+## Install
+
+1. **Install [VB-CABLE](https://vb-audio.com/Cable/)**, the free virtual mic by VB-Audio, and restart the PC. MicRouting needs it and does not include it.
+2. Download `MicRouting-Setup` from [Releases](../../releases) and open it. It installs for your user only and never asks for administrator rights.
+3. Windows may say **"Windows protected your PC"**, because the installer has no paid signature yet. If you downloaded it from this page, choose *More info*, then *Run anyway*. You can check the file against `SHA256SUMS.txt` with `Get-FileHash`.
+4. In MicRouting, open **Settings** and switch on **Use it in every program**, or choose the virtual mic as *Input Device* in Discord.
+
+In Discord, set *Noise Suppression* to *None*, or it will cut your music and sounds.
+
+Works on 64-bit Windows 11. Windows 10 (2004 or newer) should work but has not been tested.
+
+## Privacy
+
+- No account, no ads, no tracking, and no internet connection: MicRouting never goes online. The buttons that open a web page use your browser.
+- Your voice stays in memory. It is written to disk only when you press **Record**.
+- Tell people before you record them. In many places the law asks for it.
+
+## Good to know
+
+- An app's sound is copied, not moved: you keep hearing it as before.
+- Known voice apps, such as Discord, Zoom and Teams, can go to the recorder but never to the virtual mic, so friends never hear themselves.
+- Some protected programs do not let Windows share their sound.
+- Settings are in `%APPDATA%\MicRouting`. Uninstalling leaves them and your recordings in place.
+
+## Build it from source
+
+You need [Rust](https://rustup.rs) and the Visual Studio Build Tools with the C++ workload.
+
+```powershell
+cargo test
+cargo build --release
+```
+
+The installer is made by [GitHub Actions](.github/workflows/release.yml) from a version tag, on a clean machine: change `version` in `Cargo.toml`, then push a tag such as `v0.1.0`.
+
+| File | Job |
+|---|---|
+| `src/engine.rs` | Captures the mic and apps, mixes, and plays into the virtual cable |
+| `src/dsp.rs`, `src/fx.rs` | Voice filters and effects |
+| `src/queue.rs` | Keeps devices with different clocks in step |
+| `src/soundboard.rs`, `src/recorder.rs` | Sound files in, recordings out |
+| `src/apps.rs` | Finds the programs that make sound |
+| `src/tray.rs`, `src/default_mic.rs` | The icon beside the clock, starting with Windows, the default mic |
+| `src/ui.rs`, `src/ui/` | The window |
+
+## Licence
+
+MicRouting is under the [MIT licence](LICENSE). Its libraries are listed in [THIRD-PARTY.md](THIRD-PARTY.md), with their full licence texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). VB-CABLE is a separate product by [VB-Audio](https://vb-audio.com/Cable/), which is donationware. MicRouting is not connected to VB-Audio or Discord.

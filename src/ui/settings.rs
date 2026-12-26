@@ -1,0 +1,99 @@
+//! Devices, the virtual mic and names: things set once.
+use super::*;
+
+impl App {
+    pub(super) fn settings(&mut self, ui: &mut egui::Ui) {
+        header(ui, "Settings", "Set these once, then forget them.");
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            let sh = self.engine.shared.clone();
+            let ok = sh.cable.load(Relaxed);
+            let cable = self.cable_name();
+            panel(ui, |ui| {
+                ui.label(bold("Virtual mic", 16.));
+                if ok { ui.label(RichText::new(format!("{}  The virtual mic is ready.", ph::CHECK_CIRCLE)).color(ACCENT)); }
+                else {
+                    ui.label(RichText::new(format!("{}  VB-CABLE is missing. It is the free virtual mic that Discord listens to.", ph::WARNING)).color(WARN));
+                    if ui.add(primary(format!("{}  Open the VB-CABLE page", ph::ARROW_SQUARE_OUT))).clicked() { open("https://vb-audio.com/Cable/"); }
+                }
+                if ok {
+                    let (all, calls) = (sh.is_default.load(Relaxed), sh.is_default_for_calls.load(Relaxed));
+                    ui.horizontal(|ui| {
+                        let mut on = all && calls;
+                        if toggle(ui, &mut on, "Use it in every program").changed() { self.use_everywhere(on); }
+                        ui.label("Use it in every program");
+                    });
+                    ui.label(dim("Sets it as Default Device and Default Communication Device in Windows. Games, browsers and calls then get your cleaned voice by themselves. They also get the apps and sounds you wire to it. When you quit MicRouting, your real mic takes its place back."));
+                    if all != calls { ui.label(warn(if all { "Now calls use another mic. Switch this on to fix it." } else { "Now only calls use it. Switch this on for every program." })); }
+                    if sh.default_failed.load(Relaxed) { ui.label(warn("Windows did not accept this. Set it by hand: Sound settings, Recording, Set as Default Device.")); }
+                    ui.add_space(4.);
+                }
+                ui.label(dim("In Discord, open Settings, then Voice & Video:"));
+                for (n, what, value) in [("1", "Input Device", cable.as_str()), ("2", "Output Device", "your headphones"), ("3", "Noise Suppression", "None, or Discord will cut your sound effects"), ("4", "Input Mode", "Voice Activity, or hold your key while a sound plays")] {
+                    ui.horizontal(|ui| { ui.label(bold(n, 14.5).color(ACCENT)); ui.label(what); ui.label(RichText::new(ph::ARROW_RIGHT).color(DIM)); ui.label(bold(value, 14.5)); });
+                }
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Devices", 16.));
+                egui::Grid::new("devices").num_columns(3).spacing([18., 10.]).show(ui, |ui| {
+                    ui.label(format!("{}  Microphone", ph::MICROPHONE));
+                    self.device_menu(ui, true);
+                    if !self.mic_live() { ui.label(warn(if self.mic_blocked() { "No sound" } else { "Not connected" })); }
+                    ui.end_row();
+                    ui.label(format!("{}  Headphones", ph::HEADPHONES));
+                    self.device_menu(ui, false);
+                    if self.headphones_silent() { ui.label(warn("No sound here. Choose your headphones.")); }
+                    ui.end_row();
+                });
+                if !self.mic_live() && self.mic_blocked() {
+                    ui.label(warn("Windows shows this mic but gives no sound from it. Another program may keep it for itself, or mic access is off."));
+                    if ui.button(format!("{}  Check mic access in Windows", ph::ARROW_SQUARE_OUT)).on_hover_text("Both \"Microphone access\" and \"Let desktop apps access your microphone\" must be on.").clicked() { open("ms-settings:privacy-microphone"); }
+                }
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Recordings", 16.));
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(ph::FOLDER).size(19.).color(DIM));
+                    let at = self.rec_folder().display().to_string();
+                    ui.label(short(&at, 60)).on_hover_text(&at);
+                    if ui.button("Change folder").clicked() { self.pick(Pick::Recordings); }
+                    if !self.graph.recordings.is_empty() && ui.button("Use Music").clicked() { self.graph.recordings.clear(); self.changed(); }
+                });
+                ui.horizontal(|ui| for (q, name) in [(Quality::Small, "Small"), (Quality::Standard, "Standard"), (Quality::High, "High")] {
+                    if ui.add(chip(name, self.graph.quality == q)).clicked() && self.graph.quality != q { self.graph.quality = q; self.changed(); }
+                });
+                ui.label(dim(match self.graph.quality {
+                    Quality::Small => "One channel, 16-bit. Good for voices. About 350 MB an hour.",
+                    Quality::Standard => "Stereo, 16-bit, like a CD. About 700 MB an hour.",
+                    Quality::High => "Stereo, 24-bit, for editing later. About 1 GB an hour.",
+                }));
+                if self.engine.recording().is_some() { ui.label(dim("A change here starts with the next recording.")); }
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Always ready", 16.));
+                ui.horizontal(|ui| {
+                    let mut on = tray::starts_with_windows();
+                    if toggle(ui, &mut on, "Start with Windows").changed() && !tray::start_with_windows(on) { self.say("Windows did not allow this change."); }
+                    ui.label("Start with Windows, quietly beside the clock");
+                });
+                ui.label(dim("Closing the window keeps your mic working. If you quit, programs that use the virtual mic hear silence."));
+                if ui.button(format!("{}  Quit MicRouting", ph::POWER)).clicked() { tray::quit(); }
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Names", 16.));
+                ui.label(dim("Leave a name empty to use the one from Windows. Names you type here show only in MicRouting. To rename an app or your mic, double-click its name in Routing."));
+                let mut names = self.graph.output_names.clone();
+                egui::Grid::new("names").num_columns(2).spacing([18., 10.]).show(ui, |ui| for (i, (icon, n)) in [ph::MICROPHONE_STAGE, ph::HEADPHONES, ph::RECORD].into_iter().zip(&mut names).enumerate() {
+                    ui.label(RichText::new(icon).size(19.).color(DIM));
+                    ui.add(TextEdit::singleline(n).hint_text(self.windows_name(i)).char_limit(40).desired_width(240.).margin(vec2(10., 6.)));
+                    ui.end_row();
+                });
+                if names != self.graph.output_names { self.graph.output_names = names; self.changed(); }
+                if ui.button(format!("{}  Rename devices in Windows", ph::ARROW_SQUARE_OUT)).on_hover_text("Click a device there, then Rename. Discord shows the new name.").clicked() { open("ms-settings:sound"); }
+            });
+        });
+    }
+}

@@ -1,0 +1,52 @@
+# Push a tag such as v0.1.0 and this builds the installer from the source, on a clean GitHub machine.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  installer:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag is the program's version
+        shell: pwsh
+        run: |
+          $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, but Cargo.toml says $v" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" installer\MicRouting.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install it, start it, update over it and remove it
+        shell: pwsh
+        run: |
+          $setup = "target\installer\MicRouting-Setup-$env:VERSION.exe"
+          $app = "$env:LOCALAPPDATA\Programs\MicRouting\MicRouting.exe"
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          if (!(Test-Path $app)) { throw 'not installed' }
+          if ((Get-ItemProperty $run).MicRouting -ne "`"$app`" --hidden") { throw 'does not start with Windows' }
+          Start-Process $app '--hidden'; Start-Sleep 5
+          if (!(Get-Process MicRouting -ErrorAction SilentlyContinue)) { throw 'does not stay open' }
+          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          if (Get-Process MicRouting -ErrorAction SilentlyContinue) { throw 'the old copy was not closed' }
+          Remove-ItemProperty $run MicRouting # what the switch in Settings does
+          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          if ((Get-ItemProperty $run).MicRouting) { throw 'an update switched Start with Windows on again' }
+          Start-Process $app '--hidden'; Start-Sleep 5
+          Start-Process (Get-ChildItem "$env:LOCALAPPDATA\Programs\MicRouting\unins*.exe").FullName '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
+          if ((Test-Path $app) -or (Get-ItemProperty $run).MicRouting) { throw 'left something behind' }
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $f = "MicRouting-Setup-$env:VERSION.exe"; cd target\installer
+          "$((Get-FileHash $f).Hash.ToLower())  $f" | Out-File SHA256SUMS.txt -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME $f SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title "MicRouting $env:VERSION" --generate-notes --prerelease

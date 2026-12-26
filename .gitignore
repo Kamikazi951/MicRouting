@@ -1,0 +1,5 @@
+target/
+*.wav
+# Early experiments and private working notes
+spike/
+docs/superpowers/

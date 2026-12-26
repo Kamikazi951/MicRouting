@@ -1,0 +1,33 @@
+[package]
+name = "microuting"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Mix your mic and your apps into one virtual mic, with wires you can see."
+publish = false
+
+[workspace]
+exclude = ["spike"]
+
+[dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow"] }
+egui-phosphor = { version = "=0.15.0", default-features = false, features = ["regular"] }
+hound = "=3.5.1"
+nnnoiseless = { version = "=0.5.2", default-features = false }
+realfft = "3"
+rtrb = "=0.4.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "wav", "pcm", "adpcm", "ogg", "vorbis", "flac", "aac", "isomp4"] }
+sysinfo = { version = "=0.37.2", default-features = false, features = ["system"] }
+wasapi = "=0.28.0"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.dev]
+opt-level = 1
+[profile.release]
+lto = "thin"
+strip = true
+
+[build-dependencies]
+winresource = "=0.1.34"
