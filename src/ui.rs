@@ -63,7 +63,9 @@ pub struct App {
 impl App {
     pub fn new(file: PathBuf, music: PathBuf) -> Self {
         if tray::starts_with_windows() { tray::start_with_windows(true); } // the program may have been moved
-        let graph = Graph::load(&file);
+        let mut graph = Graph::load(&file);
+        voice::renew(&mut graph.clean);
+        for p in &mut graph.presets { voice::renew(&mut p.clean); }
         let mut engine = Engine::start();
         engine.sync(&graph);
         if graph.default_mic { engine.set_default_mic(true, String::new()); }
@@ -495,7 +497,7 @@ fn glyph(ui: &egui::Ui, r: Rect, icon: &str, c: Color32) {
     ui.painter().text(r.center(), Align2::CENTER_CENTER, icon, FontId::proportional(r.height() * 0.6), c);
 }
 /// Moves towards `to`, fast at first and softly at the end. At once when Windows is set to show no animations.
-fn glide(ui: &egui::Ui, id: &str, to: f32) -> f32 {
+fn glide(ui: &egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, to: f32) -> f32 {
     let (id, dt) = (Id::unique(id), ui.input(|i| i.stable_dt).min(0.05));
     let from = ui.data(|d| d.get_temp::<f32>(id)).filter(|_| ui.style().animation_time > 0.).unwrap_or(to);
     let now = to + (from - to) * (-20. * dt).exp();
@@ -529,11 +531,14 @@ fn slide_from(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32, zero: f32) -
     if (to - *v).abs() > 0.005 { *v = to; resp.mark_changed(); }
     resp.widget_info(|| egui::WidgetInfo::slider(true, (*v * 100.) as f64, ""));
     let x = |v: f32| r.left() + 9. + (r.width() - 18.) * v / max;
+    // Follows the hand at once, but glides when a style or a preset moves it.
+    if resp.dragged() || resp.clicked() { ui.data_mut(|d| d.insert_temp(Id::unique(resp.id), *v * 1000.)); }
+    let v = glide(ui, resp.id, *v * 1000.) / 1000.;
     ui.painter().rect_filled(r, 9., FIELD);
-    if *v != zero { let (a, b) = (x(v.min(zero)) - 9., x(v.max(zero)) + 9.); ui.painter().rect_filled(Rect::from_min_max(pos2(a, r.min.y), pos2(b, r.max.y)), 9., ACCENT.gamma_multiply(if resp.hovered() || resp.dragged() { 0.95 } else { 0.8 })); }
+    if v != zero { let (a, b) = (x(v.min(zero)) - 9., x(v.max(zero)) + 9.); ui.painter().rect_filled(Rect::from_min_max(pos2(a, r.min.y), pos2(b, r.max.y)), 9., ACCENT.gamma_multiply(if resp.hovered() || resp.dragged() { 0.95 } else { 0.8 })); }
     if zero > 0. { ui.painter().circle_filled(pos2(x(zero), r.center().y), 2., DIM); }
-    if max > 1. { ui.painter().circle_filled(pos2(x(1.), r.center().y), 2., if *v > 1.04 { BG } else { DIM }); }
-    ui.painter().circle_filled(pos2(x(*v), r.center().y), 6., TEXT);
+    if max > 1. { ui.painter().circle_filled(pos2(x(1.), r.center().y), 2., if v > 1.04 { BG } else { DIM }); }
+    ui.painter().circle_filled(pos2(x(v), r.center().y), 6., TEXT);
     focus_ring(ui, &resp, r);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

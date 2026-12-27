@@ -12,7 +12,7 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 - **Routing.** Drag a wire from your mic or any app to the virtual mic. Click a wire to switch it off. Arrows move only when sound really passes.
 - **Presets.** Save your wires, volumes and voice as a button with an icon, then switch with one click. Your mic keeps running while you switch.
 - **Voice filters.** [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) removes keyboard, fan and the sound of touching the mic, also while you talk. More filters for breath, rumble and room echo. Everything runs on your PC.
-- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity and air. **Auto volume** lifts a quiet voice and holds back a loud one.
+- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity, air and warmth. A drawing shows what each choice does. **Auto volume** works like an auto limiter that also goes up: it raises you when you are quiet, holds you back when you shout, and shows by how much.
 - **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
 - **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
 - **Stream Deck and OpenDeck.** One command per button: mute, preset, voice, sound, record. No plugin, nothing extra running.

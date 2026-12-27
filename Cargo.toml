@@ -1,6 +1,6 @@
 [package]
 name = "microuting"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 description = "Mix your mic and your apps into one virtual mic, with wires you can see."

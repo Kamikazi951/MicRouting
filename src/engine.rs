@@ -67,7 +67,7 @@ pub struct Shared {
     pub pc_into_cable: AtomicBool,
     pub headphones_ok: AtomicBool,
     pub out_peak: [F32; 3],
-    pub raw_peak: F32, pub clean_peak: F32, pub voice: F32,
+    pub raw_peak: F32, pub clean_peak: F32, pub voice: F32, pub raised: F32,
     voice_set: Mutex<(CleanSettings, Effect)>,
     preview: AtomicU8, preview_audio: Mutex<Vec<f32>>, pub preview_before: AtomicBool, preview_at: AtomicU32, preview_run: AtomicU32, pub preview_failed: AtomicBool,
     hp_on: AtomicBool, hp_device: Mutex<String>,
@@ -323,6 +323,7 @@ fn mic(device: &str, slot: &Arc<Slot>, sh: &Shared, tx: &mpsc::Sender<Msg>) {
                 fx.process(set.1, &mut frame);
                 sh.clean_peak.set(peak(&frame));
                 sh.voice.set(cleaner.voice);
+                sh.raised.set(cleaner.raised());
                 for (o, v) in out.chunks_exact_mut(2).zip(&frame) { o.fill(*v); }
                 push(&mut p, &out);
             } })
@@ -330,7 +331,7 @@ fn mic(device: &str, slot: &Arc<Slot>, sh: &Shared, tx: &mpsc::Sender<Msg>) {
         let worked = slot.live.swap(false, Relaxed);
         slot.failed.store(found && !worked, Relaxed);
         fails = if worked { 0 } else if found { fails + 1 } else { 2 }; // 2: looking at the list every 2 s disturbs nothing
-        for m in [&sh.raw_peak, &sh.clean_peak, &sh.voice] { m.set(0.); }
+        for m in [&sh.raw_peak, &sh.clean_peak, &sh.voice, &sh.raised] { m.set(0.); }
         let _ = sh.preview.compare_exchange(1, 0, Relaxed, Relaxed);
         let t = Instant::now();
         while t.elapsed() < wait_before_retry(fails) && !slot.stop.load(Relaxed) { thread::sleep(Duration::from_millis(100)); }
