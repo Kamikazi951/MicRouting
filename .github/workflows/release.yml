@@ -49,4 +49,4 @@ jobs:
         run: |
           $f = "MicRouting-Setup-$env:VERSION.exe"; cd target\installer
           "$((Get-FileHash $f).Hash.ToLower())  $f" | Out-File SHA256SUMS.txt -Encoding ascii
-          gh release create $env:GITHUB_REF_NAME $f SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title "MicRouting $env:VERSION" --generate-notes --prerelease
+          gh release create $env:GITHUB_REF_NAME $f SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title "MicRouting $env:VERSION" --generate-notes
