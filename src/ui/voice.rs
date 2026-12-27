@@ -122,6 +122,26 @@ impl App {
             ui.label(dim(if *v == 0. { "Off".into() } else { format!("{:.0}%", *v * 100.) }));
         });
     }
+    fn make_video(&mut self) {
+        let ((tx, rx), sides, folder, sign) = (mpsc::channel(), self.engine.preview_sides(), self.rec_folder(), self.sign);
+        self.video = Some(rx);
+        std::thread::spawn(move || {
+            let _ = wasapi::initialize_mta().ok();
+            let (before, after) = sides();
+            let path = folder.join(format!("{} before and after.mp4", stamp()));
+            let _ = tx.send(fs::create_dir_all(&folder).map_err(|e| e.to_string()).and_then(|()| crate::video::save(&path, &before, &after, sign)).map(|()| path));
+        });
+    }
+    pub(super) fn video_ready(&mut self) {
+        let Some(got) = self.video.as_ref().map(|rx| rx.try_recv()) else { return };
+        if got == Err(mpsc::TryRecvError::Empty) { return; }
+        self.video = None;
+        match got {
+            Ok(Ok(p)) => { self.say(format!("Video saved: {}", p.display())); let _ = std::os::windows::process::CommandExt::raw_arg(&mut std::process::Command::new("explorer.exe"), format!("/select,\"{}\"", p.display())).spawn(); }
+            Ok(Err(why)) => self.say(why),
+            Err(_) => self.say("The video could not be made."),
+        }
+    }
     fn preview(&mut self, ui: &mut egui::Ui) {
         let sh = self.engine.shared.clone();
         ui.label(bold("Hear yourself", 16.));
@@ -153,6 +173,9 @@ impl App {
                 if p == Preview::Ready && ui.button("Record again").clicked() { self.engine.preview_record(); }
             });
             sh.preview_before.store(b, Relaxed);
+            let b = Button::new(if self.video.is_some() { "Making the video…".into() } else { format!("{}  Save as a video", ph::VIDEO_CAMERA) });
+            if ui.add_enabled_ui(self.video.is_none(), |ui| ui.add_sized(vec2(ui.available_width(), 38.), b)).inner.on_hover_text("Ten seconds, before and then after, ready to post. It stays on your PC until you share it.").clicked() { self.make_video(); }
+            ui.checkbox(&mut self.sign, dim("With \"Made with MicRouting\""));
         }
         if sh.preview_failed.load(Relaxed) { ui.label(warn("Could not play. Choose your headphones in Settings.")); }
         let sent = self.graph.mic().is_some_and(|m| self.graph.gain(m.id, Output::Discord) > 0.);

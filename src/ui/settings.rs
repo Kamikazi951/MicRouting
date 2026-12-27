@@ -1,7 +1,52 @@
 //! Devices, the virtual mic and names: things set once.
 use super::*;
 
+/// Hands the saved keys to Windows.
+pub(super) fn bind(g: &Graph) { tray::set_keys(g.keys.iter().map(|k| { let (c, i) = command::does(&k.does).unwrap_or((tray::Choice::Sound, 0)); (k.mods, k.key, c, i) }).collect()); }
+/// `--preset Music night` as a person would say it.
+fn action_name(does: &str) -> String {
+    let (what, name) = does.split_once(' ').unwrap_or((does, ""));
+    match what { "--mute" => "Mute or unmute my mic".into(), "--record" => "Start or stop recording".into(), "--stop-sounds" => "Stop all sounds".into(), "--preset" => format!("Preset: {name}"), "--voice" => format!("Voice: {name}"), _ => format!("Sound: {name}") }
+}
+
 impl App {
+    /// While a key is being chosen, the ones in use do nothing.
+    pub(super) fn catch(&mut self, what: Option<(String, bool)>) {
+        if self.catching.is_none() && what.is_none() { return; }
+        self.catching = what;
+        if self.catching.is_some() { tray::set_keys(vec![]); } else { bind(&self.graph); }
+    }
+    fn catch_key(&mut self, ui: &mut egui::Ui) {
+        let Some((does, ready)) = self.catching.clone() else { return };
+        ui.label(RichText::new(format!("{}  Press the key for \"{}\". Esc cancels.", ph::KEYBOARD, action_name(&does))).color(ACCENT));
+        ui.ctx().request_repaint_after(Duration::from_millis(20));
+        match tray::pressed() {
+            None => self.catching = Some((does, true)),
+            Some(_) if !ready => {}
+            Some((0, 0x1b)) => self.catch(None),
+            Some((mods, key)) => match tray::key_refused(mods, key) {
+                Some(why) => { self.say(why); self.catching = Some((does, false)); }
+                None => {
+                    self.graph.keys.retain(|k| k.does != does && (k.mods, k.key) != (mods, key));
+                    self.graph.keys.push(crate::graph::Hotkey { does, mods, key });
+                    self.catch(None);
+                    self.changed();
+                }
+            },
+        }
+    }
+    /// Everything a key or a deck button can do; gives the one that was chosen.
+    fn actions(&self, ui: &mut egui::Ui) -> Option<String> {
+        let mut pick = None;
+        ui.horizontal(|ui| {
+            for (icon, name, args) in [(ph::MICROPHONE_SLASH, "Mute", "--mute"), (ph::RECORD, "Record", "--record"), (ph::STOP, "Stop sounds", "--stop-sounds")] { if ui.button(format!("{icon}  {name}")).clicked() { pick = Some(args.to_string()); } }
+            let sounds = self.graph.board().map_or(vec![], |b| command::sound_names(&soundboard::list(Path::new(b.1))));
+            for (icon, what, flag, names) in [(ph::STACK, "Preset", "--preset", self.graph.presets.iter().map(|p| p.name.clone()).collect::<Vec<_>>()), (ph::MASK_HAPPY, "Voice", "--voice", crate::fx::EFFECTS.map(|e| format!("{e:?}")).into()), (ph::MUSIC_NOTES, "Sound", "--sound", sounds)] {
+                ui.add_enabled_ui(!names.is_empty(), |ui| ui.menu_button(format!("{icon}  {what}  {}", ph::CARET_DOWN), |ui| egui::ScrollArea::vertical().max_height(300.).show(ui, |ui| for n in &names { if ui.button(n).clicked() { pick = Some(format!("{flag} {n}")); ui.close(); } })));
+            }
+        });
+        pick
+    }
     pub(super) fn settings(&mut self, ui: &mut egui::Ui) {
         header(ui, "Settings", "Set these once, then forget them.");
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -31,6 +76,7 @@ impl App {
                 for (n, what, value) in [("1", "Input Device", cable.as_str()), ("2", "Output Device", "your headphones"), ("3", "Noise Suppression", "None, or Discord will cut your sound effects"), ("4", "Input Mode", "Voice Activity, or hold your key while a sound plays")] {
                     ui.horizontal(|ui| { ui.label(bold(n, 14.5).color(ACCENT)); ui.label(what); ui.label(RichText::new(ph::ARROW_RIGHT).color(DIM)); ui.label(bold(value, 14.5)); });
                 }
+                ui.label(dim(format!("In OBS, no plugin is needed: open Settings, then Audio, and choose {cable} as Mic/Auxiliary Audio.")));
             });
             ui.add_space(6.);
             panel(ui, |ui| {
@@ -81,18 +127,41 @@ impl App {
             });
             ui.add_space(6.);
             panel(ui, |ui| {
-                ui.label(bold("Stream Deck and OpenDeck", 16.));
-                ui.label("Choose what the button does. The command is copied; paste it in your deck.");
-                let mut copy = None;
+                ui.label(bold("Hotkeys", 16.));
+                ui.label("Work while another program is in front, also in most games. Choose what the key does, then press it.");
+                if let Some(does) = self.actions(ui) { self.catch(Some((does, false))); }
+                self.catch_key(ui);
+                let mut gone = None;
+                for (i, k) in self.graph.keys.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        ui.set_min_height(34.);
+                        egui::Frame::new().fill(FIELD).corner_radius(8).inner_margin(vec2(10., 4.)).show(ui, |ui| ui.label(bold(tray::key_name(k.mods, k.key), 14.)));
+                        ui.label(action_name(&k.does));
+                        if ui.button(ph::TRASH).on_hover_text("Remove this hotkey").clicked() { gone = Some(i); }
+                        if self.catching.is_none() && !tray::key_works(i) { ui.label(warn("Another program uses this key. Choose a different one.")); }
+                    });
+                }
+                if let Some(i) = gone { self.graph.keys.remove(i); if self.catching.is_none() { bind(&self.graph); } self.changed(); }
                 ui.horizontal(|ui| {
-                    for (icon, name, args) in [(ph::MICROPHONE_SLASH, "Mute", "--mute"), (ph::RECORD, "Record", "--record"), (ph::STOP, "Stop sounds", "--stop-sounds")] { if ui.button(format!("{icon}  {name}")).clicked() { copy = Some(args.to_string()); } }
-                    let sounds = self.graph.board().map_or(vec![], |b| command::sound_names(&soundboard::list(Path::new(b.1))).into_iter().filter(|n| !n.contains(command::ODD)).collect());
-                    for (icon, what, flag, names) in [(ph::STACK, "Preset", "--preset", self.graph.presets.iter().map(|p| p.name.clone()).collect::<Vec<_>>()), (ph::MASK_HAPPY, "Voice", "--voice", crate::fx::EFFECTS.map(|e| format!("{e:?}")).into()), (ph::MUSIC_NOTES, "Sound", "--sound", sounds)] {
-                        ui.add_enabled_ui(!names.is_empty(), |ui| ui.menu_button(format!("{icon}  {what}  {}", ph::CARET_DOWN), |ui| egui::ScrollArea::vertical().max_height(300.).show(ui, |ui| for n in &names { if ui.button(n).clicked() { copy = Some(format!("{flag} {n}")); ui.close(); } })));
-                    }
+                    if toggle(ui, &mut self.graph.alerts, "Tell me when I talk while muted").changed() { self.changed(); }
+                    ui.label("Tell me when I talk while muted");
                 });
-                if let Some(args) = copy { ui.ctx().copy_text(command::line(&args)); self.say("Copied. Now paste it in your deck."); }
-                ui.label(dim("OpenDeck: add Run Command, paste it in Key down, and tick Show on key to see Muted or Mic on. Stream Deck: add System, then Open, and paste it. MicRouting must be running."));
+                ui.label(dim("A soft beep in your headphones and a note, when a program is listening. A mute key also answers with a tone. MicRouting cannot see a mute made inside Discord or OBS."));
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Stream Deck and OpenDeck", 16.));
+                ui.label("One small plugin for both. Its buttons show when you are muted, recording or using a voice.");
+                if ui.button(format!("{}  Get the plugin", ph::ARROW_SQUARE_OUT)).clicked() { open("https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting.streamDeckPlugin"); }
+                ui.label(dim("Stream Deck: open the file. OpenDeck: Plugins, then Install from file. MicRouting must be running."));
+                ui.collapsing("Without the plugin", |ui| {
+                    ui.label("Choose what the button does. The command is copied; paste it in your deck.");
+                    if let Some(args) = self.actions(ui) {
+                        if args.contains(command::ODD) { self.say("A command cannot carry this name. Rename it without signs like ( ) & %."); }
+                        else { ui.ctx().copy_text(command::line(&args)); self.say("Copied. Now paste it in your deck."); }
+                    }
+                    ui.label(dim("OpenDeck: add Run Command, paste it in Key down, and tick Show on key. Stream Deck: add System, then Open, and paste it."));
+                });
             });
             ui.add_space(6.);
             panel(ui, |ui| {

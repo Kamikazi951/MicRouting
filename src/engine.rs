@@ -68,6 +68,10 @@ pub struct Shared {
     pub headphones_ok: AtomicBool,
     pub out_peak: [F32; 3],
     pub raw_peak: F32, pub clean_peak: F32, pub voice: F32, pub raised: F32,
+    /// Counts the 10 ms pieces with speech in them, also while muted.
+    pub spoken: AtomicU32,
+    /// The notes that play now and how far they are; none when no thread is busy with them.
+    beep: Mutex<Option<([f32; 2], usize)>>,
     voice_set: Mutex<(CleanSettings, Effect)>,
     preview: AtomicU8, preview_audio: Mutex<Vec<f32>>, pub preview_before: AtomicBool, preview_at: AtomicU32, preview_run: AtomicU32, pub preview_failed: AtomicBool,
     hp_on: AtomicBool, hp_device: Mutex<String>,
@@ -176,6 +180,19 @@ impl Engine {
         });
     }
 
+    /// Two short notes in the user's own headphones; nothing is wired to them.
+    pub fn beep(&self, notes: [f32; 2]) {
+        let s = self.shared.clone();
+        if s.beep.lock().unwrap().replace((notes, 0)).is_some() { return; } // the thread that plays now goes on with the new notes, so the last one heard is true
+        thread::spawn(move || {
+            real_time();
+            let name = s.hp_device.lock().unwrap().clone();
+            let over = || { let mut b = s.beep.lock().unwrap(); if b.is_some_and(|b| b.1 > 16800) { *b = None; } b.is_none() };
+            let r = find_device(Direction::Render, &name).and_then(|d| play(&d, over, |n, out| if let Some((notes, at)) = s.beep.lock().unwrap().as_mut() { for _ in 0..n { out.extend([tone(*notes, *at); 2]); *at += 1; } }));
+            if r.is_err() { *s.beep.lock().unwrap() = None; }
+        });
+    }
+
     pub fn preview(&self) -> Preview { [Preview::Empty, Preview::Recording, Preview::Ready, Preview::Playing][self.shared.preview.load(Relaxed) as usize & 3] }
     /// 0..1 through the five seconds.
     pub fn preview_progress(&self) -> f32 { self.shared.preview_at.load(Relaxed) as f32 / PREVIEW as f32 }
@@ -197,6 +214,23 @@ impl Engine {
             if r.is_err() { s.preview_failed.store(true, Relaxed); }
             let _ = s.preview.compare_exchange(3, 2, Relaxed, Relaxed);
         });
+    }
+    /// The five seconds twice: as the mic gave them, and as friends would hear them now.
+    pub fn preview_sides(&self) -> impl FnOnce() -> (Vec<f32>, Vec<f32>) + Send + use<> {
+        let (raw, (clean, effect)) = (self.shared.preview_audio.lock().unwrap().clone(), *self.shared.voice_set.lock().unwrap());
+        move || {
+            let limited = |x: Vec<f32>| { let mut l = Limiter::new(); x.into_iter().map(|v| { let mut s = [v; 2]; l.process(&mut s); s[0] }).collect::<Vec<_>>() };
+            let (mut c, mut fx, mut out) = (Cleaner::new(), Fx::new(), vec![]);
+            // Twice: in a call the filters have known the room for a while. Then a little more, because they answer 40 ms late.
+            for f in raw.iter().chain(&raw).chain(&raw[..raw.len().min(4 * FRAME)]).copied().collect::<Vec<_>>().chunks_exact(FRAME) {
+                let mut f: [f32; FRAME] = f.try_into().unwrap();
+                c.process(&clean, &mut f);
+                fx.process(effect, &mut f);
+                out.extend(f);
+            }
+            let after = out.split_off(out.len() - raw.len());
+            (limited(raw), limited(after))
+        }
     }
     pub fn preview_stop(&self) { for (from, to) in [(3, 2), (1, 0)] { let _ = self.shared.preview.compare_exchange(from, to, Relaxed, Relaxed); } }
 }
@@ -323,6 +357,7 @@ fn mic(device: &str, slot: &Arc<Slot>, sh: &Shared, tx: &mpsc::Sender<Msg>) {
                 fx.process(set.1, &mut frame);
                 sh.clean_peak.set(peak(&frame));
                 sh.voice.set(cleaner.voice);
+                if cleaner.voice > 0.6 { sh.spoken.fetch_add(1, Relaxed); }
                 sh.raised.set(cleaner.raised());
                 for (o, v) in out.chunks_exact_mut(2).zip(&frame) { o.fill(*v); }
                 push(&mut p, &out);
@@ -384,6 +419,11 @@ fn app(exe: &str, slot: &Arc<Slot>, tx: &mpsc::Sender<Msg>, apps: &apps::Shared)
     }
 }
 
+/// Two notes of 90 ms that start and end softly, then silence.
+fn tone(notes: [f32; 2], at: usize) -> f32 {
+    let (i, t) = (at / 4320, (at % 4320) as f32 / 4320.);
+    notes.get(i).map_or(0., |hz| 0.12 * (std::f32::consts::PI * t).sin() * (at as f32 * hz * std::f32::consts::TAU / 48000.).sin())
+}
 fn peak(x: &[f32]) -> f32 { x.iter().fold(0., |a, v| a.max(v.abs())) }
 /// Keeps the loudest value until the window reads it.
 fn hold(m: &F32, v: f32) { if v > m.get() { m.set(v); } }

@@ -25,6 +25,10 @@ pub struct Source { pub id: u32, pub kind: Kind, pub name: String, pub on: bool,
     #[serde(default)] pub pos: Option<[f32; 2]> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wire { pub from: u32, pub to: Output, pub on: bool }
+/// A key that works everywhere, also inside a game. `does` is what a Stream Deck button would send, such as `--mute`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hotkey { pub does: String, /** Windows' own numbers: Alt 1, Ctrl 2, Shift 4, Windows 8. */ pub mods: u32, pub key: u32 }
+
 /// A saved setup: who is wired where, how loud, and how the mic sounds. Devices, names and places on the map are shared by all presets.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Preset { pub name: String,
@@ -59,6 +63,9 @@ pub struct Graph {
     pub one_click: bool,
     /// Ask GitHub for a newer version once a day.
     pub updates: bool,
+    pub keys: Vec<Hotkey>,
+    /// Tell the user when they talk while muted, and answer a mute key with a tone.
+    pub alerts: bool,
     /// The newest version the user was told about, so each one is announced once.
     pub told_update: String,
 }
@@ -80,6 +87,8 @@ impl Default for Graph {
             preset: String::new(),
             one_click: true,
             updates: true,
+            keys: vec![],
+            alerts: true,
             told_update: String::new(),
         }
     }

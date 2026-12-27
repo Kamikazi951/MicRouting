@@ -14,6 +14,7 @@ mod soundboard;
 mod tray;
 mod ui;
 mod update;
+mod video;
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
 
@@ -33,7 +34,7 @@ fn main() -> eframe::Result {
     if std::env::args().any(|a| a == "--quit") { std::process::exit(!tray::quit_other() as i32); }
     let home = |var: &str| PathBuf::from(std::env::var_os(var).unwrap_or_default());
     let settings = home("APPDATA").join("MicRouting").join("settings.json");
-    if let Some(code) = command::run() { std::process::exit(code); }
+    if let Some(code) = command::run(&settings) { std::process::exit(code); }
     if already_open() { return Ok(()); }
     let mut hidden = std::env::args().any(|a| a == "--hidden");
     tray::start();

@@ -142,6 +142,9 @@ impl App {
             Some(was) => {
                 let undo = self.back.iter_mut().flat_map(|b| match &mut b.0 { Back::Setup(p) => vec![&mut p.name], Back::Saved(p, used) => vec![&mut p.name, used], Back::Deleted(..) => vec![] });
                 for n in self.graph.presets.iter_mut().map(|p| &mut p.name).chain([&mut self.graph.preset, &mut self.picked_preset]).chain(undo) { if n == was { *n = name.clone(); } }
+                let (old, new) = (format!("--preset {was}"), format!("--preset {name}"));
+                for k in &mut self.graph.keys { if k.does == old { k.does = new.clone(); } }
+                settings::bind(&self.graph);
             }
             None => self.save_as(&name),
         }

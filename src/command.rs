@@ -1,6 +1,6 @@
 //! `MicRouting.exe --mute`: one button on a Stream Deck, OpenDeck or a hotkey tool. It asks the copy that is
 //! running, prints what is true now (OpenDeck can show that on the key) and ends. Nothing extra stays in memory.
-use crate::{fx::{EFFECTS, Effect}, tray::{self, Choice, State}};
+use crate::{fx::{EFFECTS, Effect}, graph::Graph, tray::{self, Choice, State}};
 use std::path::{Path, PathBuf};
 
 /// Characters the Windows command line would not pass on as they are.
@@ -22,10 +22,17 @@ pub fn key(name: &str) -> usize {
 }
 /// The names a deck can use for these files: with the ending only where two files share a name.
 pub fn sound_names(files: &[PathBuf]) -> Vec<String> {
-    files.iter().map(|p| { let n = sound_name(p); if files.iter().filter(|f| key(&sound_name(f)) == key(&n)).count() > 1 { file_name(p) } else { n } }).collect()
+    let keys: Vec<usize> = files.iter().map(|p| key(&sound_name(p))).collect();
+    files.iter().zip(&keys).map(|(p, k)| if keys.iter().filter(|x| *x == k).count() > 1 { file_name(p) } else { sound_name(p) }).collect()
 }
 pub fn find_sound(files: &[PathBuf], k: usize) -> Option<&PathBuf> { files.iter().find(|p| key(&file_name(p)) == k).or(files.iter().find(|p| key(&sound_name(p)) == k)) }
 fn file_name(p: &Path) -> String { p.file_name().unwrap_or_default().to_string_lossy().into() }
+
+/// Every name a deck button can use. Only reads the saved file, so it also works while MicRouting is off.
+fn list(saved: &[u8]) -> serde_json::Value {
+    let g: Graph = serde_json::from_slice(saved).unwrap_or_default();
+    serde_json::json!({ "preset": g.presets.iter().map(|p| &p.name).collect::<Vec<_>>(), "voice": EFFECTS.map(|e| format!("{e:?}")), "sound": g.board().map_or(vec![], |b| sound_names(&crate::soundboard::list(Path::new(b.1)))) })
+}
 
 type Say = Box<dyn Fn(&State) -> String>;
 /// What the command asks for, and how to say what is true after it. Names are looked up by the running copy, which knows best.
@@ -42,10 +49,14 @@ fn read(args: &[String]) -> Option<Result<(Choice, usize, Say), String>> {
         _ => return None,
     }))
 }
+/// The same words from a hotkey.
+pub fn does(line: &str) -> Option<(Choice, usize)> { read(&line.split(' ').map(String::from).collect::<Vec<_>>())?.ok().map(|(c, i, _)| (c, i)) }
 /// None when the program was not started as a command.
-pub fn run() -> Option<i32> {
+pub fn run(settings: &Path) -> Option<i32> {
     use std::io::Write;
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Versions before 0.5.0 refuse these words; at one they do not know they would open their window.
+    if args == ["--voice", "--list"] { let _ = writeln!(std::io::stdout(), "{}", list(&std::fs::read(settings).unwrap_or_default())); return Some(0); }
     let (code, says) = match read(&args)? {
         Err(why) => (1, why),
         Ok((choice, i, say)) => match tray::ask(choice, i) {
@@ -73,6 +84,8 @@ mod tests {
         assert_eq!(ask("--voice x"), Some(Err("No voice x".into())));
         assert_eq!(ask("--voice robot").unwrap().unwrap().0, Choice::Voice as usize);
         assert_eq!((ask("--hidden"), ask("")), (None, None));
+        assert_eq!(does("--preset Music night"), Some((Choice::Preset, key("music night"))));
+        assert_eq!((list(b"broken")["voice"][0].as_str(), list(br#"{"presets":[{"name":"A b","sources":[],"wires":[],"clean":{},"effect":"Normal"}]}"#)["preset"][0].as_str()), (Some("Normal"), Some("A b")));
         assert_eq!((next_voice(Effect::Normal, 1), next_voice(EFFECTS[1], 1)), (EFFECTS[1], Effect::Normal));
     }
     #[test]

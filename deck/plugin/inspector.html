@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body{background:#2d2d2d;color:#d8d8d8;font:13px "Segoe UI",sans-serif;margin:12px}select{width:100%;margin-top:6px;padding:6px;background:#3d3d3d;color:#d8d8d8;border:0;border-radius:4px;font:inherit}p{color:#9a9a9a}</style>
+<label>Which one?<select id="name"></select></label>
+<p id="note"></p>
+<script>
+const pick = document.getElementById("name"), note = document.getElementById("note");
+// Stream Deck and OpenDeck call this when the page opens.
+window.connectElgatoStreamDeckSocket = (port, uuid, event, info, actionInfo) => {
+  const { action, payload } = JSON.parse(actionInfo), settings = payload.settings || {}, what = action.split(".").pop();
+  const socket = new WebSocket(`ws://127.0.0.1:${port}`), send = (event, payload) => socket.send(JSON.stringify({ event, action, context: uuid, payload }));
+  socket.onopen = () => { socket.send(JSON.stringify({ event, uuid })); send("sendToPlugin", { list: true }); };
+  socket.onmessage = (m) => {
+    m = JSON.parse(m.data);
+    if (m.event !== "sendToPropertyInspector") return;
+    const names = m.payload[what] || [];
+    pick.replaceChildren(...["", ...new Set([...(settings.name ? [settings.name] : []), ...names])].map((n) => new Option(n || "Choose...", n)));
+    pick.value = settings.name || "";
+    note.textContent = m.payload.missing ? "MicRouting 0.5.0 or newer was not found. Install it first." : names.length ? "" : { preset: "Save a preset in MicRouting first.", sound: "Choose a sound folder in MicRouting first." }[what] || "";
+  };
+  pick.onchange = () => { settings.name = pick.value; send("setSettings", settings); };
+};
+</script>

@@ -20,6 +20,13 @@ jobs:
           "VERSION=$v" >> $env:GITHUB_ENV
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: Test and pack the Stream Deck plugin
+        working-directory: deck
+        shell: pwsh
+        run: |
+          cargo test --locked; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --locked; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python pack.py; if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build the installer
         shell: pwsh
         run: |
@@ -57,6 +64,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $f = "MicRouting-Setup-$env:VERSION.exe"; cd target\installer
-          "$((Get-FileHash $f).Hash.ToLower())  $f" | Out-File SHA256SUMS.txt -Encoding ascii
-          gh release create $env:GITHUB_REF_NAME $f SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title "MicRouting $env:VERSION" --generate-notes
+          $f = "MicRouting-Setup-$env:VERSION.exe"; $p = "MicRouting.streamDeckPlugin"; cd target\installer; Copy-Item ..\..\deck\target\$p .
+          $f, $p | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Out-File SHA256SUMS.txt -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME $f $p SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title "MicRouting $env:VERSION" --generate-notes

@@ -15,7 +15,11 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 - **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity, air and warmth. A drawing shows what each choice does. **Auto volume** works like an auto limiter that also goes up: it raises you when you are quiet, holds you back when you shout, and shows by how much.
 - **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
 - **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
-- **Stream Deck and OpenDeck.** One command per button: mute, preset, voice, sound, record. No plugin, nothing extra running.
+- **Hotkeys.** One key to mute, record, switch a preset, change your voice or play a sound. They work while another program is in front, also in most games.
+- **Tells you when you talk while muted**, with a soft beep only you hear.
+- **Before and after video.** One click makes a 10-second video of your voice without and with MicRouting, ready to post.
+- **Stream Deck and OpenDeck.** One small plugin for both, with buttons that show when you are muted. [How to add it](#buttons-on-a-stream-deck-or-opendeck)
+- **OBS.** Nothing to install. [How to set it up](#streaming-with-obs)
 - **Recorder.** Record your friends, your mic or a single app. Choose the folder and the quality.
 - **Hear yourself** live, or record five seconds and compare before and after. Only you hear it.
 - **Updates with one click.** When it starts and then once a day, it asks GitHub for a newer version and shows an **Update** button. The download is checked, installed, and MicRouting opens again.
@@ -26,8 +30,12 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 | ![Voice filters](docs/screens/2-clean-voice.png) | ![Tone, with a radio host voice](docs/screens/7-tone.png) |
 | **Effects** | **Soundboard** |
 | ![Voice effects](docs/screens/5-effects.png) | ![Soundboard](docs/screens/6-soundboard.png) |
-| **Recorder** | **Settings** |
+| **Recorder** | **Hotkeys and decks** |
 | ![Recorder](docs/screens/3-recorder.png) | ![Settings](docs/screens/4-settings.png) |
+
+**Save as a video** makes a clip like this one, with the sound:
+
+![A video frame: loud bars before, silence between the words after](docs/screens/8-video.png)
 
 The pictures use a test signal and sample names.
 
@@ -79,10 +87,15 @@ Hard knocks are lowered, not gone. Your voice reaches your friends about 20 ms l
 
 ## Buttons on a Stream Deck or OpenDeck
 
-In **Settings**, choose what the button does. The command is copied, then:
+One plugin works in both programs. It is a separate small file, so MicRouting stays light if you have no deck.
 
-- **OpenDeck**: add *Run Command*, paste it in *Key down*, and tick *Show on key* to see "Muted" or "Mic on" on the button. "Real mic in use" means a voice app still listens to your real mic, where this mute cannot reach.
-- **Stream Deck**: add *System → Open* and paste it. (Not tested on a real Stream Deck yet.)
+1. Download [`MicRouting.streamDeckPlugin`](https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting.streamDeckPlugin).
+2. **Stream Deck**: open the file. **OpenDeck**: go to *Plugins*, then *Install from file*, and choose it.
+3. Drag a MicRouting button onto a key: *Mute my mic*, *Record*, *Preset*, *Voice effect*, *Play a sound* or *Stop sounds*. For a preset, voice or sound, choose its name below.
+
+The mute key turns red while you are muted. "Real mic" on it means a voice app still listens to your real mic, where this mute cannot reach. "Off" means MicRouting is not running. The plugin needs MicRouting 0.5.0 or newer on Windows, and has not been tested on a real Stream Deck yet.
+
+**Without the plugin**, any program that can run a command works too. **Settings** copies the command for you:
 
 | Command | What it does |
 |---|---|
@@ -94,6 +107,16 @@ In **Settings**, choose what the button does. The command is copied, then:
 | `MicRouting.exe --record` | Starts or stops the recorder |
 
 MicRouting must be running. The command asks the running copy and ends at once.
+
+## Streaming with OBS
+
+OBS needs no plugin. It sees the virtual mic like any other mic.
+
+1. In OBS, open *Settings → Audio*. Set *Mic/Auxiliary Audio* to the virtual mic (*CABLE Output*) and the other mics to *Disabled*.
+2. Remove OBS's own *Noise Suppression* filter from that mic. MicRouting already did the work, and a second filter cuts music and sounds.
+3. If you wired music or an app to the virtual mic, your viewers would hear it twice: once from the mic and once from *Desktop Audio*. Set *Desktop Audio* to *Disabled* and add your game with *Application Audio Capture* instead.
+
+The virtual mic is one source in OBS. If you want music on its own track, wire only your voice to it and add the music in OBS. MicRouting's beeps play in your headphones, so viewers hear them if *Desktop Audio* captures those headphones.
 
 ## Install
 
@@ -109,7 +132,8 @@ Works on 64-bit Windows 11. Windows 10 (2004 or newer) should work but has not b
 ## Privacy
 
 - No account, no ads, no tracking. MicRouting goes online for one thing: when it starts and then once a day (every hour while GitHub does not answer) it asks for the newest version number, and it downloads an update when you click **Update**. GitHub sees your IP address, as with any web page. You can switch this off in **Settings**. The buttons that open a web page use your browser.
-- Your voice stays in memory. It is written to disk only when you press **Record**.
+- Your voice stays in memory. It is written to disk only when you press **Record** or **Save as a video**. The video stays on your PC; MicRouting never uploads it.
+- For hotkeys, Windows tells MicRouting only about the keys you chose. It does not read what you type.
 - Tell people before you record them. In many places the law asks for it.
 
 ## Good to know
@@ -137,10 +161,12 @@ The installer is made by [GitHub Actions](.github/workflows/release.yml) from a 
 | `src/queue.rs` | Keeps devices with different clocks in step |
 | `src/soundboard.rs`, `src/recorder.rs` | Sound files in, recordings out |
 | `src/apps.rs` | Finds the programs that make sound |
+| `src/video.rs` | Makes the before and after video |
 | `src/update.rs` | Finds and installs a newer version |
 | `src/command.rs` | The commands for Stream Deck and OpenDeck |
-| `src/tray.rs`, `src/default_mic.rs` | The icon beside the clock, starting with Windows, the default mic |
+| `src/tray.rs`, `src/default_mic.rs` | The icon beside the clock, hotkeys, starting with Windows, the default mic |
 | `src/ui.rs`, `src/ui/` | The window |
+| `deck/` | The Stream Deck and OpenDeck plugin, a separate program |
 
 ## Licence
 

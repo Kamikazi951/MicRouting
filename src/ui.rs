@@ -38,6 +38,18 @@ enum MicState { NoCable, RealMic, Muted, NoMic, Testing, NotSent, Sent }
 impl MicState {
     fn text(self) -> &'static str { match self { Self::NoCable => "Set up virtual mic", Self::RealMic => "Real mic is in use", Self::Muted => "You are muted", Self::NoMic => "Mic not working", Self::Testing => "Testing: nobody hears you", Self::NotSent => "Your mic is not sent", Self::Sent => "Your mic is on" } }
 }
+/// Notices someone who talks while muted: a second and a half of speech within four. Once for each time they mute.
+#[derive(Default)]
+struct Talk { from: u32, since: Option<Instant>, told: bool }
+impl Talk {
+    fn while_muted(&mut self, muted: bool, spoken: u32, now: Instant) -> bool {
+        if !muted { *self = Self::default(); return false; }
+        if self.since.is_none_or(|t| now - t > Duration::from_secs(4)) { (self.from, self.since) = (spoken, Some(now)); }
+        let yes = !self.told && spoken.wrapping_sub(self.from) >= 150;
+        self.told |= yes;
+        yes
+    }
+}
 /// What a chosen folder is for.
 #[derive(Clone, Copy, PartialEq)]
 enum Pick { Sounds, Recordings }
@@ -57,6 +69,10 @@ pub struct App {
     /// What each filter goes back to when it is switched on again.
     last_clean: [f32; 5],
     /// The preset being named, the one picked but not in use yet, and what Undo brings back, newest last.
+    /// What the next key press will do, and whether every key was let go first.
+    catching: Option<(String, bool)>,
+    /// The before and after video that is being made.
+    video: Option<mpsc::Receiver<Result<PathBuf, String>>>, sign: bool, talk: Talk,
     editing: Option<presets::Edit>, picked_preset: String, back: Vec<(presets::Back, Instant)>,
 }
 
@@ -69,9 +85,10 @@ impl App {
         let mut engine = Engine::start();
         engine.sync(&graph);
         if graph.default_mic { engine.set_default_mic(true, String::new()); }
+        settings::bind(&graph);
         Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, search: String::new(), rename: None,
             icons: HashMap::new(), icon_budget: 0, src_level: HashMap::new(), out_level: [0.; 3], mic_level: [0.; 2],
-            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
+            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, catching: None, video: None, sign: true, talk: Talk::default(), last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
     }
     /// A new window opens where the last one was.
     pub fn viewport(&self) -> egui::ViewportBuilder {
@@ -111,6 +128,7 @@ impl App {
     /// The window goes away; the mic, the wires and a recording go on.
     fn undress(&mut self) {
         self.stop_testing();
+        self.catch(None);
         (self.adding, self.drag, self.rename, self.logo, self.minimized, self.editing) = (false, None, None, None, false, None);
         self.icons.clear();
         if self.engine.recording().is_some() && !tray::quitting() { tray::tell("Still recording", "Right-click this icon to stop and save."); }
@@ -142,6 +160,7 @@ impl App {
         self.engine.stop_recording();
         tray::stop();
         crate::engine::close();
+        if let Some(rx) = self.video.take() { let _ = rx.recv_timeout(Duration::from_secs(5)); } // or half a video stays behind
         tray::finished();
     }
     fn mic_state(&self) -> MicState {
@@ -169,7 +188,7 @@ impl App {
             tray::Choice::NormalVoice => { self.graph.effect = Effect::Normal; self.changed(); }
             tray::Choice::Voice => { self.graph.effect = command::next_voice(self.graph.effect, i); self.changed(); }
             tray::Choice::Update => self.update(),
-            tray::Choice::Mute => self.mute_mic(),
+            tray::Choice::Mute => { self.mute_mic(); if self.graph.alerts && self.graph.mic().is_some() && self.snap.missing_out.is_empty() { self.engine.beep(if self.graph.mic().is_some_and(|m| m.on) { [520., 780.] } else { [520., 350.] }); } }
             // The menu says which one it means, so choosing it twice changes nothing more.
             tray::Choice::MuteOn | tray::Choice::MuteOff => if self.graph.mic().is_some_and(|m| m.on == (what == tray::Choice::MuteOn)) { self.mute_mic(); },
             tray::Choice::Preset => match self.graph.presets.iter().find(|p| command::key(&p.name) == i).map(|p| p.name.clone()) { Some(n) => self.use_preset(&n), None => tray::missing() },
@@ -194,6 +213,12 @@ impl App {
             let since = *self.mic_gone.get_or_insert_with(Instant::now);
             // Bluetooth and USB mics can be late when Windows starts.
             if !self.mic_told && since.elapsed() > Duration::from_secs(if self.mic_name.is_empty() { 20 } else { 3 }) { self.mic_told = true; if self.mic_blocked() { self.notify("Your mic gives no sound", "Friends cannot hear you. MicRouting's Settings page shows what to check."); } else { self.notify("Your mic is not connected", "Friends cannot hear you."); } }
+        }
+        // Muting here is easy to forget; Discord's own mute has its own sign.
+        let muted = self.graph.alerts && !self.engine.testing && self.graph.mic().is_some_and(|m| !m.on) && !self.snap.listeners.is_empty();
+        if self.talk.while_muted(muted, sh.spoken.load(Relaxed), Instant::now()) {
+            self.engine.beep([350., 350.]);
+            self.notify("You are muted", &format!("{} cannot hear you.", self.snap.listeners.join(" and ")));
         }
         update::RECORDING.store(self.engine.recording().is_some(), Relaxed);
         if self.graph.updates { update::daily(); }
@@ -227,7 +252,7 @@ impl App {
     fn stop_testing(&mut self) { self.engine.preview_stop(); self.listen(false); if self.engine.testing { self.engine.testing = false; self.engine.sync(&self.graph); } }
     fn changed(&mut self) { self.engine.sync(&self.graph); self.dirty = Some(Instant::now()); }
     fn say(&mut self, s: impl Into<String>) { self.note = Some((s.into(), Instant::now())); }
-    fn go(&mut self, p: Page) { self.page = p; self.rename = None; if p == Page::Recorder { self.takes = recorder::takes(&self.rec_folder()); } if p == Page::Sounds { self.list_sounds(); } if p != Page::Voice { self.stop_testing(); } }
+    fn go(&mut self, p: Page) { self.page = p; self.rename = None; if p == Page::Recorder { self.takes = recorder::takes(&self.rec_folder()); } if p == Page::Sounds { self.list_sounds(); } if p != Page::Voice { self.stop_testing(); } self.catch(None); }
     fn rec_folder(&self) -> PathBuf { if self.graph.recordings.is_empty() { self.music.clone() } else { self.graph.recordings.clone().into() } }
     fn list_sounds(&mut self) { self.sounds = self.graph.board().map_or(vec![], |b| soundboard::list(Path::new(b.1))); }
     fn pick(&mut self, what: Pick) { if self.picking.is_none() { self.picking = Some((what, pick::folder())); } }
@@ -394,6 +419,7 @@ impl eframe::App for Window {
         let mut app = self.0.borrow_mut();
         app.minimized = ctx.input(|i| i.viewport().minimized == Some(true));
         if app.minimized { app.stop_testing(); ctx.request_repaint_after(Duration::from_millis(200)); } // a Stream Deck button should not wait a second
+        if app.minimized || !ctx.input(|i| i.focused) { app.catch(None); } // the hotkeys must not stay off, and keys pressed elsewhere are none of our business
         app.background();
     }
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) { self.0.borrow_mut().frame(ui); }
@@ -421,6 +447,7 @@ impl App {
         ctx.input(|i| { let v = i.viewport(); let max = v.maximized == Some(true); if v.minimized != Some(true) && let (Some(o), Some(n)) = (v.outer_rect, v.inner_rect) { self.place = Some((if max { self.place.map_or(Rect::from_min_size(o.min, vec2(1060., 730.)), |p| p.0) } else { Rect::from_min_size(o.min, n.size()) }, max)); } });
         self.snap = self.engine.apps.get();
         self.picked();
+        self.video_ready();
         // Trying out a voice goes to nobody else; minimising the window ends the try.
         let testing = self.engine.listen || self.engine.preview() == crate::engine::Preview::Recording;
         if testing != self.engine.testing { self.engine.testing = testing; self.engine.sync(&self.graph); }
@@ -575,6 +602,15 @@ mod tests {
             let button = |pressed| Event::PointerButton { pos, button: Primary, pressed, modifiers: Modifiers::NONE };
             for e in [vec![], vec![Event::PointerMoved(pos)], vec![button(true)], vec![button(false)], vec![]] { self.frame(e); }
         }
+    }
+    #[test]
+    fn talking_while_muted_is_told_once_and_a_cough_is_not_speech() {
+        let (mut t, start) = (Talk::default(), Instant::now());
+        let mut go = |muted, spoken, s: u64| t.while_muted(muted, spoken, start + Duration::from_secs(s));
+        assert!(!go(false, 900, 0) && !go(true, 900, 1) && !go(true, 940, 2)); // a cough
+        assert!(!go(true, 980, 6) && !go(true, 1020, 9)); // coughs far apart never add up
+        assert!(!go(true, 1100, 11) && go(true, 1300, 12) && !go(true, 1900, 14));
+        assert!(!go(false, 1900, 15) && !go(true, 1900, 16) && go(true, 2100, 18));
     }
     /// Starts the engine, which opens the virtual cable, so run by hand: cargo test -- --ignored presets_switch
     #[test]

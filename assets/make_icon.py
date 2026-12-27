@@ -43,6 +43,16 @@ def dot(im):
     d.ellipse((270, 270, 512, 512), fill=(16, 14, 24, 255)); d.ellipse((300, 300, 498, 498), fill=(255, 74, 70, 255))
     return big.resize(im.size, Image.LANCZOS)
 rec = [dot(im) for im in images[:6]]
+
+# While the mic is muted: a red line through it.
+def slash(im):
+    big = im.resize((512, 512), Image.LANCZOS); d = ImageDraw.Draw(big)
+    for w, c in ((130, (16, 14, 24, 255)), (72, (255, 74, 70, 255))):
+        d.line((70, 70, 442, 442), fill=c, width=w)
+        for p in (70, 442): d.ellipse((p - w / 2, p - w / 2, p + w / 2, p + w / 2), fill=c)
+    return big.resize(im.size, Image.LANCZOS)
+mute = [slash(im) for im in images[:6]]
+mute[-1].save("icon-mute.ico", sizes=[(n, n) for n in sizes[:6]], append_images=mute[:-1])
 rec[-1].save("icon-rec.ico", sizes=[(n, n) for n in sizes[:6]], append_images=rec[:-1])
 
 if __name__ == "__main__":
