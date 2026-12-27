@@ -3,7 +3,7 @@ use super::*;
 use crate::{dsp::CleanSettings, engine::Preview};
 
 const FILTERS: [(&str, &str, &str); 5] = [
-    (ph::FAN, "Background noise", "Fan, hiss, street and part of the keyboard"),
+    (ph::FAN, "Background noise", "Fan, hiss, keyboard and touching the mic"),
     (ph::WIND, "Breath and keys", "Lowers the mic when you are not talking"),
     (ph::VIBRATE, "Pops and rumble", "Air hitting the mic and desk bumps"),
     (ph::HOUSE, "Room echo", "Makes an empty room sound closer"),
@@ -25,15 +25,17 @@ const EFFECTS: [(&str, &str, &str, Effect); 9] = [
 impl App {
     pub(super) fn voice(&mut self, ui: &mut egui::Ui) {
         header(ui, "Voice", "Only your mic changes here, never your apps or sounds.");
-        ui.horizontal(|ui| for (tab, name) in [(false, format!("{}  Filters", ph::SLIDERS_HORIZONTAL)), (true, format!("{}  Effects", ph::MASK_HAPPY))] { if ui.add(chip(name, self.effects == tab)).clicked() { self.effects = tab; } });
-        ui.add_space(6.);
         let before = self.graph.clean;
+        let mut c = before;
+        ui.horizontal_top(|ui| {
+            if let Some(i) = segments(ui, &[(ph::SLIDERS_HORIZONTAL, "Filters", !self.effects), (ph::MASK_HAPPY, "Effects", self.effects)]) { self.effects = i == 1; }
+            if self.effects { return; }
+            ui.add_space(8.);
+            let sets = [CleanSettings::NATURAL, CleanSettings::CLEAN, CleanSettings::NOISY_ROOM, CleanSettings::OFF];
+            if let Some(i) = segments(ui, &[(ph::LEAF, "Natural", c == sets[0]), (ph::SPARKLE, "Clean", c == sets[1]), (ph::FAN, "Noisy room", c == sets[2]), (ph::PROHIBIT, "All off", c == sets[3])]) { c = sets[i]; }
+        });
+        ui.add_space(6.);
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            let mut c = before;
-            if !self.effects { ui.horizontal(|ui| for (icon, n, p) in [(ph::LEAF, "Natural", CleanSettings::NATURAL), (ph::SPARKLE, "Clean", CleanSettings::CLEAN), (ph::FAN, "Noisy room", CleanSettings::NOISY_ROOM), (ph::PROHIBIT, "All off", CleanSettings::OFF)] {
-                if ui.add(Button::new(format!("{icon}  {n}")).selected(c == p).min_size(vec2(112., 34.)).corner_radius(10)).clicked() { c = p; }
-            });
-            ui.add_space(6.); }
             let (w, side) = (ui.available_width(), 300.);
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.;
@@ -54,11 +56,12 @@ impl App {
                 let (r, resp) = ui.allocate_exact_size(size, Sense::click());
                 let on = self.graph.effect == e;
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
-                ui.painter().rect(r, 11., if on { PICKED } else if resp.hovered() { FIELD } else { SIDE }, Stroke::new(1., if on { ACCENT } else { EDGE }), StrokeKind::Inside);
+                ui.painter().rect_filled(r, 14., if on { ACCENT } else if resp.hovered() { RAISED } else { FIELD });
+                let c = |other| if on { BG } else { other };
                 focus_ring(ui, &resp, r);
-                ui.painter().text(r.center() - vec2(0., 24.), Align2::CENTER_CENTER, icon, FontId::proportional(26.), if on { ACCENT } else { DIM });
-                ui.painter().text(r.center() + vec2(0., 10.), Align2::CENTER_CENTER, name, bold_font(14.5), TEXT);
-                ui.painter().text(r.center() + vec2(0., 31.), Align2::CENTER_CENTER, about, FontId::proportional(11.5), DIM);
+                ui.painter().text(r.center() - vec2(0., 24.), Align2::CENTER_CENTER, icon, FontId::proportional(26.), c(TEXT));
+                ui.painter().text(r.center() + vec2(0., 10.), Align2::CENTER_CENTER, name, bold_font(14.5), c(TEXT));
+                ui.painter().text(r.center() + vec2(0., 31.), Align2::CENTER_CENTER, about, FontId::proportional(11.5), c(DIM));
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { self.graph.effect = e; self.engine.sync(&self.graph); }
             });
         }

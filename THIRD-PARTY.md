@@ -20,6 +20,7 @@ The Symphonia libraries are under the Mozilla Public License 2.0 and are used un
 | [color](https://github.com/linebender/color) | 0.3.3 | Apache-2.0 OR MIT |
 | [crc32fast](https://github.com/srijs/rust-crc32fast) | 1.5.6 | MIT OR Apache-2.0 |
 | [cursor-icon](https://github.com/rust-windowing/cursor-icon) | 1.2.0 | MIT OR Apache-2.0 OR Zlib |
+| [dfn3_rs](https://github.com/TanixLu/dfn3_rs), with the DeepFilterNet3 model | 0.1.2 | MIT OR Apache-2.0 |
 | [document-features](https://github.com/slint-ui/document-features) | 0.2.12 | MIT OR Apache-2.0 |
 | [dpi](https://github.com/rust-windowing/winit) | 0.1.2 | Apache-2.0 AND MIT |
 | [easyfft](https://github.com/WalterSmuts/easyfft) | 0.4.2 | MIT OR Apache-2.0 |

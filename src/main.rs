@@ -1,5 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 mod apps;
+mod command;
 mod default_mic;
 mod dsp;
 mod engine;
@@ -29,12 +30,14 @@ fn already_open() -> bool {
 
 fn main() -> eframe::Result {
     if std::env::args().any(|a| a == "--quit") { std::process::exit(!tray::quit_other() as i32); }
+    let home = |var: &str| PathBuf::from(std::env::var_os(var).unwrap_or_default());
+    let settings = home("APPDATA").join("MicRouting").join("settings.json");
+    if let Some(code) = command::run() { std::process::exit(code); }
     if already_open() { return Ok(()); }
     let mut hidden = std::env::args().any(|a| a == "--hidden");
     tray::start();
     let _ = wasapi::initialize_sta().ok();
-    let home = |var: &str| PathBuf::from(std::env::var_os(var).unwrap_or_default());
-    let app = Rc::new(RefCell::new(ui::App::new(home("APPDATA").join("MicRouting").join("settings.json"), home("USERPROFILE").join("Music").join("MicRouting"))));
+    let app = Rc::new(RefCell::new(ui::App::new(settings, home("USERPROFILE").join("Music").join("MicRouting"))));
     // The app outlives its window: the mic and the wires go on with no window open.
     loop {
         if hidden && !tray::wait(|| app.borrow_mut().background()) { break; }

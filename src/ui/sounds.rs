@@ -57,7 +57,8 @@ impl App {
         let (r, resp) = ui.allocate_exact_size(size, Sense::click());
         let (on, name) = (self.engine.sound_playing(path), sound_name(path));
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, &name));
-        ui.painter().rect(r, 11., if on { PICKED } else if resp.hovered() { FIELD } else { CARD }, Stroke::new(1., if on { ACCENT } else { EDGE }), StrokeKind::Inside);
+        ui.painter().rect_filled(r, 14., if on { PICKED } else if resp.hovered() { FIELD } else { CARD });
+        if on { ui.painter().rect_stroke(r, 14., Stroke::new(1.5, ACCENT), StrokeKind::Inside); }
         focus_ring(ui, &resp, r);
         ui.painter().text(r.left_center() + vec2(14., 0.), Align2::LEFT_CENTER, if on { ph::STOP } else { ph::PLAY }, FontId::proportional(18.), ACCENT);
         let mut child = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(r.min + vec2(42., 0.), r.max - vec2(10., 0.))).layout(Layout::left_to_right(Align::Center)));

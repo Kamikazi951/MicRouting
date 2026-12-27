@@ -10,9 +10,11 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 ## What it does
 
 - **Routing.** Drag a wire from your mic or any app to the virtual mic. Click a wire to switch it off. Arrows move only when sound really passes.
-- **Voice filters.** Removes background noise, keyboard, breath, rumble and room echo. Everything runs on your PC.
+- **Presets.** Save your wires, volumes and voice as a button with an icon, then switch with one click. Your mic keeps running while you switch.
+- **Voice filters.** [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) removes keyboard, fan and the sound of touching the mic, also while you talk. More filters for breath, rumble and room echo. Everything runs on your PC.
 - **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
 - **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
+- **Stream Deck and OpenDeck.** One command per button: mute, preset, voice, sound, record. No plugin, nothing extra running.
 - **Recorder.** Record your friends, your mic or a single app. Choose the folder and the quality.
 - **Hear yourself** live, or record five seconds and compare before and after. Only you hear it.
 - **Stays out of the way.** Close the window and it keeps working beside the clock. It can start with Windows.
@@ -46,6 +48,8 @@ Measured on 26 December 2026 with version 0.1.0, on a Ryzen 9 5950X (32 threads)
 | Window open | **about 100 MB** | 0.1–0.3 % of the PC |
 | Window closed again | **3–4 MB** | 0.1–0.3 % of the PC |
 
+Version 0.2.0 brings a stronger noise filter. Measured alone, on test sound, it needs about 0.6 MB of RAM and 6 % of one core. The table has not been measured again yet.
+
 RAM is what Task Manager shows (private working set). CPU is about 3 to 9 % of one core; on a PC with fewer cores its share of the whole PC is larger. Most of the memory of the open window belongs to the graphics driver. After the window closes, Windows takes back what is no longer used; the program still has about 100 MB reserved, which does not sit in your RAM.
 
 **Compare it yourself.** Numbers from different PCs cannot be compared fairly, so this page does not claim to be "X times lighter" than another program. Open MicRouting and the program you use now, then run this in PowerShell:
@@ -55,6 +59,37 @@ powershell -ExecutionPolicy Bypass -File docs\measure.ps1 MicRouting,Discord
 ```
 
 It adds up every process whose name starts with what you typed.
+
+## How much noise does it remove?
+
+Measured on files: a computer voice mixed with made-up noises, default filters. The numbers show how loud the noise still is while nobody talks; every 10 dB less sounds about half as loud.
+
+| Noise | Before the filter | Version 0.1.0 | Version 0.2.0 |
+|---|---|---|---|
+| Keyboard | −33 dB | −36 dB | **−96 dB** |
+| Rubbing the mic | −32 dB | −67 dB | **−99 dB** |
+| Dull bumps | −33 dB | −33 dB | **−82 dB** |
+| Hard knocks on the mic | −32 dB | −35 dB | **−45 dB** |
+
+Hard knocks are lowered, not gone. Your voice reaches your friends about 20 ms later than with 0.1.0. A real room can give other numbers.
+
+## Buttons on a Stream Deck or OpenDeck
+
+In **Settings**, choose what the button does. The command is copied, then:
+
+- **OpenDeck**: add *Run Command*, paste it in *Key down*, and tick *Show on key* to see "Muted" or "Mic on" on the button. "Real mic in use" means a voice app still listens to your real mic, where this mute cannot reach.
+- **Stream Deck**: add *System → Open* and paste it. (Not tested on a real Stream Deck yet.)
+
+| Command | What it does |
+|---|---|
+| `MicRouting.exe --mute` | Mic off, press again for on |
+| `MicRouting.exe --preset Gaming` | Uses that preset |
+| `MicRouting.exe --voice Robot` | That voice, press again for normal |
+| `MicRouting.exe --sound Applause` | Plays a sound from your soundboard |
+| `MicRouting.exe --stop-sounds` | Stops every sound |
+| `MicRouting.exe --record` | Starts or stops the recorder |
+
+MicRouting must be running. The command asks the running copy and ends at once.
 
 ## Install
 
@@ -89,7 +124,7 @@ cargo test
 cargo build --release
 ```
 
-The installer is made by [GitHub Actions](.github/workflows/release.yml) from a version tag, on a clean machine: change `version` in `Cargo.toml`, then push a tag such as `v0.1.0`.
+The installer is made by [GitHub Actions](.github/workflows/release.yml) from a version tag, on a clean machine: change `version` in `Cargo.toml`, then push a tag such as `v0.2.0`.
 
 | File | Job |
 |---|---|
@@ -98,6 +133,7 @@ The installer is made by [GitHub Actions](.github/workflows/release.yml) from a 
 | `src/queue.rs` | Keeps devices with different clocks in step |
 | `src/soundboard.rs`, `src/recorder.rs` | Sound files in, recordings out |
 | `src/apps.rs` | Finds the programs that make sound |
+| `src/command.rs` | The commands for Stream Deck and OpenDeck |
 | `src/tray.rs`, `src/default_mic.rs` | The icon beside the clock, starting with Windows, the default mic |
 | `src/ui.rs`, `src/ui/` | The window |
 

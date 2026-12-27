@@ -30,6 +30,8 @@ impl App {
                 }
             });
         });
+        ui.add_space(6.);
+        self.presets(ui);
         if !self.snap.cable_users.is_empty() && !self.engine.shared.pc_into_cable.load(Relaxed) {
             let who = self.snap.cable_users.join(", ");
             ui.add(Label::new(warn(format!("{}  {who} plays straight into the virtual mic, so your friends hear it. In {who}, choose your headphones as output.", ph::WARNING))).wrap());

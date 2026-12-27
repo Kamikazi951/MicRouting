@@ -1,8 +1,10 @@
 //! Voice effects for fun. They run after the cleaning, on the mic only.
 use crate::{dsp::{Biquad, FRAME, Stft}, queue::cubic};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Effect { #[default] Normal, Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo }
+
+pub const EFFECTS: [Effect; 9] = [Effect::Normal, Effect::Deep, Effect::Monster, Effect::High, Effect::Chipmunk, Effect::Robot, Effect::Alien, Effect::Radio, Effect::Echo];
 
 const RING: usize = 8192;
 const FADE: usize = 256;

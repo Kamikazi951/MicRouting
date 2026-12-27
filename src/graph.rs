@@ -25,6 +25,12 @@ pub struct Source { pub id: u32, pub kind: Kind, pub name: String, pub on: bool,
     #[serde(default)] pub pos: Option<[f32; 2]> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wire { pub from: u32, pub to: Output, pub on: bool }
+/// A saved setup: who is wired where, how loud, and how the mic sounds. Devices, names and places on the map are shared by all presets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Preset { pub name: String,
+    /// One of the names in `ui::presets::ICONS`; anything else shows the first.
+    #[serde(default)] pub icon: String,
+    pub sources: Vec<Source>, pub wires: Vec<Wire>, pub clean: CleanSettings, pub effect: Effect }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -46,6 +52,11 @@ pub struct Graph {
     pub quality: Quality,
     /// The note about living beside the clock was shown.
     pub told_tray: bool,
+    pub presets: Vec<Preset>,
+    /// Name of the preset in use; empty means none.
+    pub preset: String,
+    /// A click on a preset switches at once; otherwise it only picks it, and "Set as active" switches.
+    pub one_click: bool,
 }
 impl Default for Graph {
     fn default() -> Self {
@@ -61,6 +72,9 @@ impl Default for Graph {
             default_mic: false,
             quality: Quality::Standard,
             told_tray: false,
+            presets: vec![],
+            preset: String::new(),
+            one_click: true,
         }
     }
 }
@@ -132,9 +146,43 @@ impl Graph {
     }
     /// A song shared yesterday must not mean that friends hear every tab today.
     fn rest_browsers(mut self) -> Self {
+        let before = self.wires.clone();
         let Self { wires, sources, .. } = &mut self;
         for w in wires { if w.to == Output::Discord && sources.iter().any(|s| s.id == w.from && matches!(&s.kind, Kind::App { exe } if is_browser(exe))) { w.on = false; } }
+        // Otherwise "Save" would write our own caution into the preset.
+        if self.wires != before || self.presets.iter().any(|p| p.name == self.preset && p.effect != Effect::Normal) { self.preset.clear(); }
         self
+    }
+    /// The setup as it is now, ready to be kept.
+    pub fn as_preset(&self, name: &str) -> Preset { Preset { name: name.into(), icon: String::new(), sources: self.sources.clone(), wires: self.wires.clone(), clean: self.clean, effect: self.effect } }
+    /// Keeps the setup under this name, over an older one with the same name.
+    pub fn save_preset(&mut self, name: &str) {
+        let p = self.as_preset(name);
+        match self.presets.iter_mut().find(|p| p.name == name) { Some(old) => *old = Preset { icon: std::mem::take(&mut old.icon), ..p }, None => self.presets.push(p) }
+        self.preset = name.into();
+    }
+    /// Switches to a setup. Cards it does not know stay, without wires, so nothing it did not ask for reaches anyone.
+    /// It never touches the mute of the mic: a muted user must not go live by changing the preset.
+    pub fn apply(&mut self, p: &Preset) {
+        let mut ids = vec![];
+        for s in &p.sources {
+            let same = |k: &Kind| match (k, &s.kind) { (Kind::App { exe: a }, Kind::App { exe: b }) => same_app(a, b), (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b) };
+            let id = self.sources.iter().find(|x| same(&x.kind)).map(|x| x.id).unwrap_or_else(|| self.add(s.kind.clone(), &s.name));
+            ids.push((s.id, id));
+            let Some(x) = self.sources.iter_mut().find(|x| x.id == id) else { continue };
+            x.volume = s.volume;
+            if !matches!(x.kind, Kind::Mic { .. }) { x.on = s.on; }
+        }
+        self.wires = p.wires.iter().filter_map(|w| Some(Wire { from: ids.iter().find(|i| i.0 == w.from)?.1, ..w.clone() })).collect();
+        (self.clean, self.effect, self.preset) = (p.clean, p.effect, p.name.clone());
+        *self = std::mem::take(self).tidy(); // a hand-edited preset follows the same rules
+    }
+    /// True when switching to this preset now would change nothing.
+    pub fn follows(&self, p: &Preset) -> bool {
+        let mut g = self.clone();
+        g.apply(p);
+        let on = |g: &Self| { let mut v: Vec<_> = g.wires.iter().filter(|w| w.on).map(|w| (w.from, w.to as u8)).collect(); v.sort(); v };
+        (&g.sources, g.clean, g.effect, on(&g)) == (&self.sources, self.clean, self.effect, on(self))
     }
     /// Loudness of a source in an output. Sound passes only if both the source and the wire are on.
     pub fn gain(&self, id: u32, to: Output) -> f32 {
@@ -173,6 +221,44 @@ impl Graph {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_preset_brings_its_setup_back_and_nothing_else() {
+        let mut g = Graph::default();
+        let (c, p) = (g.add_app(r"C:\x\chrome.exe", "Chrome"), g.add_app(r"C:\x\player.exe", "Player"));
+        g.connect(c, Output::Discord).unwrap();
+        g.sources[1].volume = 0.4;
+        g.save_preset("Music");
+        assert!(g.follows(&g.presets[0].clone()));
+        // Another setup: Chrome is removed, the player and a new app reach friends, the mic is muted.
+        g.remove(c);
+        g.connect(p, Output::Discord).unwrap();
+        let n = g.add_app(r"C:\x\new.exe", "New");
+        g.connect(n, Output::Discord).unwrap();
+        g.sources[0].on = false;
+        g.effect = Effect::Robot;
+        g.save_preset("Fun");
+        let music = g.presets[0].clone();
+        assert!(!g.follows(&music));
+        g.apply(&music);
+        assert!(g.follows(&music) && g.preset == "Music" && g.effect == Effect::Normal);
+        let c = g.sources.iter().find(|s| s.name == "Chrome").unwrap().id;
+        assert_eq!([c, p, n].map(|i| g.gain(i, Output::Discord)), [0.4, 0., 0.]);
+        assert!(!g.sources[0].on, "a muted mic stays muted");
+        g.apply(&g.presets[1].clone());
+        assert_eq!(([c, p, n].map(|i| g.gain(i, Output::Discord)), g.effect), ([0., 1., 1.], Effect::Robot));
+        g.save_preset("Fun");
+        assert_eq!(g.presets.len(), 2);
+    }
+    #[test]
+    fn a_preset_cannot_bring_back_an_unsafe_wire() {
+        let mut g = Graph::default();
+        let d = g.add_app(r"C:\x\Discord.exe", "Discord");
+        g.save_preset("A");
+        g.presets[0].wires.push(Wire { from: d, to: Output::Discord, on: true });
+        g.presets[0].sources[0].volume = 90.;
+        g.apply(&g.presets[0].clone());
+        assert_eq!((g.gain(d, Output::Discord), g.sources[0].volume), (0., 2.));
+    }
     fn dir(n: &str) -> std::path::PathBuf { std::env::temp_dir().join(format!("microuting-test-{}-{n}", std::process::id())) }
     #[test]
     fn sound_needs_source_and_wire_on() {
@@ -228,8 +314,10 @@ mod tests {
         let mut g = Graph::default();
         let (c, p) = (g.add_app(r"C:\x\chrome.exe", "Chrome"), g.add_app(r"C:\x\player.exe", "Sounds"));
         for (id, to) in [(c, Output::Discord), (c, Output::Recorder), (p, Output::Discord)] { g.connect(id, to).unwrap(); }
+        g.save_preset("Music");
         g.save(&f).unwrap();
         let mut g = Graph::load(&f);
+        assert_eq!((g.preset.as_str(), g.presets[0].wires.iter().all(|w| w.on)), ("", true), "saving now must not lose the browser");
         assert_eq!([g.gain(c, Output::Discord), g.gain(c, Output::Recorder), g.gain(p, Output::Discord)], [0., 1., 1.]);
         assert!(!g.pin_mic("") && g.pin_mic("Headset") && !g.pin_mic("Webcam"));
         assert_eq!(g.mic().unwrap().kind, Kind::Mic { device: "Headset".into() });

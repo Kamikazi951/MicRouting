@@ -1,17 +1,36 @@
 //! Life beside the clock: the window can go away while the mic keeps working, and Windows can start us.
-use std::sync::{Mutex, atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed}};
-use windows::{Win32::{Foundation::{CloseHandle, ERROR_SUCCESS, WAIT_OBJECT_0, HWND, LPARAM, LRESULT, POINT, WPARAM}, System::{LibraryLoader::GetModuleHandleW, Threading::{GetCurrentThreadId, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject}, Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW}}, UI::{Shell::{NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW}, WindowsAndMessaging::*}}, core::{PCWSTR, w}};
+use crate::fx::Effect;
+use std::{sync::{Mutex, atomic::{AtomicBool, Ordering::Relaxed}}, time::{Duration, Instant}};
+use windows::{Win32::{Foundation::{CloseHandle, ERROR_SUCCESS, WAIT_OBJECT_0, HWND, LPARAM, LRESULT, POINT, WPARAM}, System::{SystemInformation::GetTickCount, LibraryLoader::GetModuleHandleW, Threading::{GetCurrentThreadId, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject}, Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW}}, UI::{Shell::{NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW}, WindowsAndMessaging::*}}, core::{PCWSTR, w}};
 
 const CLICK: u32 = WM_APP + 1;
+/// From a command: do this (a `Choice`, when it was sent, and its number), which gives a ticket; or tell how that ticket ended and what is true now.
+const DO: u32 = WM_APP + 2;
+const TELL: u32 = WM_APP + 3;
+const BUSY: isize = 1 << 30;
+/// Menu lines from here on are presets.
+const PRESETS: usize = 100;
 const OPEN: usize = 1;
 const QUIT: usize = 2;
 #[derive(Clone, Copy, PartialEq)]
-pub enum Choice { StopRecording = 3, StopSounds, NormalVoice, Mute }
+pub enum Choice { StopRecording = 3, StopSounds, NormalVoice, Mute, Record, Preset, Voice, Sound, MuteOn, MuteOff }
+const CHOICES: [Choice; 10] = [Choice::StopRecording, Choice::StopSounds, Choice::NormalVoice, Choice::Mute, Choice::Record, Choice::Preset, Choice::Voice, Choice::Sound, Choice::MuteOn, Choice::MuteOff];
 /// What the icon shows, and which menu lines make sense now.
 #[derive(Clone, Default, PartialEq)]
-pub struct State { pub tip: String, pub recording: bool, pub sounds: bool, pub effect: bool, pub muted: Option<bool> }
-static STATE: Mutex<State> = Mutex::new(State { tip: String::new(), recording: false, sounds: false, effect: false, muted: None });
-static CHOSEN: AtomicUsize = AtomicUsize::new(0);
+pub struct State { pub tip: String, pub recording: bool, pub sounds: bool, pub effect: Effect, pub muted: Option<bool>,
+    /// A voice program listens to the real mic, which our mute cannot reach.
+    pub real_mic: bool, pub presets: Vec<String>, pub preset: String }
+static STATE: Mutex<State> = Mutex::new(State { tip: String::new(), recording: false, sounds: false, effect: Effect::Normal, muted: None, real_mic: false, presets: vec![], preset: String::new() });
+/// A command also carries its ticket and when it was sent: too old, and nobody waits for it any more.
+static CHOSEN: Mutex<Vec<(Choice, usize, Option<(usize, u32)>)>> = Mutex::new(vec![]);
+/// The last tickets and how they ended: 0 done, or a `No`.
+static ENDED: Mutex<Vec<(usize, u32)>> = Mutex::new(vec![]);
+static TICKET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+/// Why a command did nothing.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum No { Off, Missing, Busy }
+/// Something was asked and `STATE` does not show its result yet.
+static PENDING: AtomicBool = AtomicBool::new(false);
 static QUITTING: AtomicBool = AtomicBool::new(false);
 static SHOWN: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(false);
@@ -104,15 +123,50 @@ fn add(h: HWND) {
     });
 }
 pub fn set(s: State) {
-    if *STATE.lock().unwrap() == s { return; }
+    let same = *STATE.lock().unwrap() == s;
     *STATE.lock().unwrap() = s;
+    { let left = CHOSEN.lock().unwrap(); if left.is_empty() { PENDING.store(false, Relaxed); } }
+    if same { return; }
     if let Ok(h) = unsafe { FindWindowW(w!("MicRoutingTray"), None) } { icon(h, |d| unsafe { let _ = Shell_NotifyIconW(NIM_MODIFY, d); }); }
 }
-/// The menu line the user clicked since the last call.
-pub fn chosen() -> Option<Choice> {
-    use Choice::*;
-    let c = CHOSEN.swap(0, Relaxed);
-    [StopRecording, StopSounds, NormalVoice, Mute].into_iter().find(|x| *x as usize == c)
+/// The next thing the user asked for in the menu or with a command.
+pub fn chosen() -> Option<(Choice, usize)> {
+    let mut left = CHOSEN.lock().unwrap();
+    while !left.is_empty() {
+        let (c, i, came) = left.remove(0);
+        // Pressed again meanwhile, a late mute would undo the second one.
+        let late = came.is_some_and(|(_, sent)| unsafe { GetTickCount() }.wrapping_sub(sent) > 2000);
+        if let Some((ticket, _)) = came { let mut e = ENDED.lock().unwrap(); e.push((ticket, if late { No::Busy as u32 } else { 0 })); if e.len() > 32 { e.remove(0); } }
+        if !late { return Some((c, i)); }
+    }
+    None
+}
+/// What was asked for does not exist (any more).
+pub fn missing() { if let Some(e) = ENDED.lock().unwrap().last_mut() { e.1 = No::Missing as u32; } }
+fn choose(c: Choice, i: usize, came: Option<(usize, u32)>) {
+    let mut left = CHOSEN.lock().unwrap();
+    PENDING.store(true, Relaxed);
+    left.push((c, i, came));
+    drop(left);
+    wake();
+}
+/// Hands a command to the copy that is running and waits until it is done.
+pub fn ask(c: Choice, i: usize) -> Result<State, No> {
+    // SAFETY: plain values only; every call gives up after its own time limit.
+    unsafe {
+        let h = FindWindowW(w!("MicRoutingTray"), None).map_err(|_| No::Off)?;
+        let send = |msg, w: usize, l: usize| { let mut r = 0; (SendMessageTimeoutW(h, msg, WPARAM(w), LPARAM(l as isize), SMTO_NORMAL, 2500, Some(&mut r)).0 != 0).then_some(r as isize) };
+        let ticket = send(DO, c as usize | (GetTickCount() as usize) << 32, i).filter(|r| *r != 0).ok_or(No::Busy)? as usize;
+        let t = Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_millis(15));
+            let r = send(TELL, ticket, 0).ok_or(No::Busy)?;
+            if r & BUSY != 0 { if t.elapsed() > Duration::from_secs(5) { return Err(No::Busy); } continue; }
+            if let Some(no) = [No::Missing, No::Busy].into_iter().find(|n| *n as isize == r >> 8 & 3) { return Err(no); }
+            let voice = crate::fx::EFFECTS.get((r >> 4 & 15) as usize).copied().unwrap_or_default();
+            return Ok(State { recording: r & 1 != 0, real_mic: r & 8 != 0, muted: [None, Some(false), Some(true), None][(r >> 1 & 3) as usize], effect: voice, ..Default::default() });
+        }
+    }
 }
 /// One message beside the clock.
 pub fn tell(title: &str, s: &str) {
@@ -130,10 +184,12 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             CLICK if lp.0 as u32 == WM_LBUTTONUP => show(),
             CLICK if lp.0 as u32 == WM_RBUTTONUP => if let Ok(m) = CreatePopupMenu() {
                 let s = STATE.lock().unwrap().clone();
-                let lines = [(s.recording, Choice::StopRecording, w!("Stop and save recording")), (s.sounds, Choice::StopSounds, w!("Stop all sounds")), (s.effect, Choice::NormalVoice, w!("Back to normal voice")),
-                    (s.muted == Some(false), Choice::Mute, w!("Mute my mic")), (s.muted == Some(true), Choice::Mute, w!("Unmute my mic"))];
+                let lines = [(s.recording, Choice::StopRecording, w!("Stop and save recording")), (s.sounds, Choice::StopSounds, w!("Stop all sounds")), (s.effect != Effect::Normal, Choice::NormalVoice, w!("Back to normal voice")),
+                    (s.muted == Some(false), Choice::MuteOn, w!("Mute my mic")), (s.muted == Some(true), Choice::MuteOff, w!("Unmute my mic"))];
                 for (_, c, t) in lines.into_iter().filter(|l| l.0) { let _ = AppendMenuW(m, MF_STRING, c as usize, t); }
                 let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+                for (i, n) in s.presets.iter().enumerate() { let t: Vec<u16> = format!("Preset: {n}\0").encode_utf16().collect(); let _ = AppendMenuW(m, if *n == s.preset { MF_STRING | MF_CHECKED } else { MF_STRING }, PRESETS + i, PCWSTR(t.as_ptr())); }
+                if !s.presets.is_empty() { let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()); }
                 let _ = AppendMenuW(m, MF_STRING, OPEN, w!("Open MicRouting"));
                 let _ = AppendMenuW(m, MF_STRING, QUIT, w!("Quit (your virtual mic goes silent)"));
                 let mut p = POINT::default();
@@ -144,7 +200,14 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             },
             WM_COMMAND if wp.0 & 0xffff == OPEN => show(),
             WM_COMMAND if wp.0 & 0xffff == QUIT => quit(),
-            WM_COMMAND if (3..=6).contains(&(wp.0 & 0xffff)) => { CHOSEN.store(wp.0 & 0xffff, Relaxed); wake(); }
+            WM_COMMAND if wp.0 & 0xffff >= PRESETS => { let n = STATE.lock().unwrap().presets.get((wp.0 & 0xffff) - PRESETS).cloned(); if let Some(n) = n { choose(Choice::Preset, crate::command::key(&n), None); } }
+            WM_COMMAND | DO => { let Some(c) = CHOICES.into_iter().find(|c| *c as usize == wp.0 & 0xffff) else { return LRESULT(0) }; let ticket = TICKET.fetch_add(1, Relaxed); choose(c, lp.0 as usize, (msg == DO).then_some((ticket, (wp.0 >> 32) as u32))); return LRESULT(ticket as isize); }
+            TELL => {
+                let ended = ENDED.lock().unwrap().iter().find(|e| e.0 == wp.0).map(|e| e.1);
+                let Some(ended) = ended.filter(|_| !PENDING.load(Relaxed)) else { return LRESULT(BUSY) };
+                let s = STATE.lock().unwrap();
+                return LRESULT(s.recording as isize | (s.muted.map_or(0, |m| 1 + m as isize) << 1) | ((s.real_mic as isize) << 3) | ((s.effect as isize) << 4) | ((ended as isize) << 8));
+            }
             // Windows ends us as soon as this returns: first save, and give programs their real mic back. It waits five seconds at most.
             WM_ENDSESSION if wp.0 != 0 => { quit(); for _ in 0..45 { if FINISHED.load(Relaxed) { break; } std::thread::sleep(std::time::Duration::from_millis(100)); } }
             WM_TIMER => add(h),
@@ -192,4 +255,11 @@ pub fn start_with_windows(on: bool) -> bool {
     let line: Vec<u16> = format!("\"{}\" --hidden\0", exe.display()).encode_utf16().collect();
     // SAFETY: `line` is null-terminated and its byte length is given.
     unsafe { let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, NAME); (if on { RegSetKeyValueW(HKEY_CURRENT_USER, RUN, NAME, REG_SZ.0, Some(line.as_ptr().cast()), line.len() as u32 * 2) } else { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, NAME) }) == ERROR_SUCCESS }
+}
+/// False when the user told Windows to show no animations.
+pub fn animations() -> bool {
+    let mut on = windows::core::BOOL(1);
+    // SAFETY: the call writes one BOOL into `on`.
+    unsafe { let _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), Default::default()); }
+    on.as_bool()
 }

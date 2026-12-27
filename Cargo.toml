@@ -1,6 +1,6 @@
 [package]
 name = "microuting"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Mix your mic and your apps into one virtual mic, with wires you can see."
@@ -10,6 +10,7 @@ publish = false
 exclude = ["spike"]
 
 [dependencies]
+dfn3_rs = "=0.1.2"
 eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow"] }
 egui-phosphor = { version = "=0.15.0", default-features = false, features = ["regular"] }
 hound = "=3.5.1"

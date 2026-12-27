@@ -1,23 +1,26 @@
 //! The window: a sidebar, and one page at a time. Shared drawing pieces live here.
+mod presets;
 mod recorder;
 mod routing;
 mod settings;
 mod sounds;
 mod voice;
-use crate::{apps::Snapshot, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_voice_app, same_app}, icons, pick, soundboard, tray};
-use eframe::egui::{self, Align, Align2, Button, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Key, Label, Layout, Pos2, Rect, Response, RichText, Sense, Slider, Stroke, StrokeKind, TextEdit, TextStyle, TextureHandle, UiBuilder, Vec2, pos2, vec2};
+use crate::{apps::Snapshot, command, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_voice_app, same_app}, icons, pick, soundboard, tray};
+use eframe::egui::{self, Align, Align2, Button, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Key, Label, Layout, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextureHandle, UiBuilder, Vec2, pos2, vec2};
 use egui_phosphor::regular as ph;
 use std::{cell::RefCell, collections::HashMap, fs, path::{Path, PathBuf}, rc::Rc, sync::{Arc, atomic::Ordering::Relaxed, mpsc}, time::{Duration, Instant}};
 
-const BG: Color32 = Color32::from_rgb(8, 8, 10);
-const SIDE: Color32 = Color32::from_rgb(15, 15, 18);
-const CARD: Color32 = Color32::from_rgb(23, 23, 27);
-const CARD_OFF: Color32 = Color32::from_rgb(15, 15, 17);
-const FIELD: Color32 = Color32::from_rgb(40, 40, 47);
-const EDGE: Color32 = Color32::from_rgb(48, 48, 56);
+// Surfaces are told apart by light alone, each a step above what it lies on, so few of them need an outline.
+const BG: Color32 = Color32::from_rgb(8, 7, 11);
+const SIDE: Color32 = Color32::from_rgb(15, 14, 20);
+const CARD: Color32 = Color32::from_rgb(24, 23, 31);
+const CARD_OFF: Color32 = Color32::from_rgb(16, 15, 21);
+const FIELD: Color32 = Color32::from_rgb(41, 39, 52);
+const RAISED: Color32 = Color32::from_rgb(56, 53, 71);
+const EDGE: Color32 = Color32::from_rgb(38, 36, 48);
 const TEXT: Color32 = Color32::from_rgb(238, 238, 242);
 const DIM: Color32 = Color32::from_rgb(166, 166, 176);
-const ACCENT: Color32 = Color32::from_rgb(178, 168, 255);
+const ACCENT: Color32 = Color32::from_rgb(163, 150, 255);
 const OFF: Color32 = Color32::from_rgb(112, 112, 122);
 const WARN: Color32 = Color32::from_rgb(255, 196, 92);
 /// Distance between the arrows on a wire.
@@ -53,6 +56,8 @@ pub struct App {
     place: Option<(Rect, bool)>,
     /// What each filter goes back to when it is switched on again.
     last_clean: [f32; 5],
+    /// The preset being named, the one picked but not in use yet, and what Undo brings back, newest last.
+    editing: Option<presets::Edit>, picked_preset: String, back: Vec<(presets::Back, Instant)>,
 }
 
 impl App {
@@ -64,7 +69,7 @@ impl App {
         if graph.default_mic { engine.set_default_mic(true, String::new()); }
         Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, search: String::new(), rename: None,
             icons: HashMap::new(), icon_budget: 0, src_level: HashMap::new(), out_level: [0.; 3], mic_level: [0.; 2],
-            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), effects: false, place: None, last_clean: [1., 0.7, 0.6, 0.3, 0.3] }
+            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), effects: false, place: None, last_clean: [1., 0.7, 0.6, 0.3, 0.3], editing: None, picked_preset: String::new(), back: vec![] }
     }
     /// A new window opens where the last one was.
     pub fn viewport(&self) -> egui::ViewportBuilder {
@@ -84,7 +89,14 @@ impl App {
             s.visuals.selection.bg_fill = Color32::from_rgb(92, 80, 180);
             s.visuals.slider_trailing_fill = true;
             s.visuals.extreme_bg_color = FIELD;
-            for w in [&mut s.visuals.widgets.inactive, &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active, &mut s.visuals.widgets.open] { w.corner_radius = CornerRadius::same(8); }
+            for w in [&mut s.visuals.widgets.inactive, &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active, &mut s.visuals.widgets.open] { w.corner_radius = CornerRadius::same(11); w.bg_stroke = Stroke::NONE; }
+            s.visuals.widgets.hovered.weak_bg_fill = RAISED;
+            s.visuals.widgets.active.weak_bg_fill = RAISED;
+            s.visuals.widgets.open.weak_bg_fill = RAISED;
+            s.visuals.window_corner_radius = CornerRadius::same(18);
+            s.visuals.menu_corner_radius = CornerRadius::same(14);
+            s.spacing.window_margin = 16.into();
+            if !tray::animations() { s.animation_time = 0.; }
             s.visuals.widgets.inactive.weak_bg_fill = FIELD;
             s.visuals.widgets.inactive.bg_fill = FIELD;
             s.spacing.item_spacing = vec2(8., 8.);
@@ -97,7 +109,7 @@ impl App {
     /// The window goes away; the mic, the wires and a recording go on.
     fn undress(&mut self) {
         self.stop_testing();
-        (self.adding, self.drag, self.rename, self.logo, self.minimized) = (false, None, None, None, false);
+        (self.adding, self.drag, self.rename, self.logo, self.minimized, self.editing) = (false, None, None, None, false, None);
         self.icons.clear();
         if self.engine.recording().is_some() && !tray::quitting() { tray::tell("Still recording", "Right-click this icon to stop and save."); }
         else if !self.graph.told_tray && !tray::quitting() && tray::ready() { self.graph.told_tray = true; tray::tell("MicRouting is still working", "Your mic goes on. Click this icon to open the window, right-click it to quit."); }
@@ -147,13 +159,19 @@ impl App {
     /// What must go on with the window minimised or gone. Runs at least once a second.
     pub fn background(&mut self) {
         self.snap = self.engine.apps.get();
-        match tray::chosen() {
-            Some(tray::Choice::StopRecording) if self.engine.recording().is_some() => self.stop_record(),
-            Some(tray::Choice::StopSounds) => self.engine.stop_sounds(),
-            Some(tray::Choice::NormalVoice) => { self.graph.effect = Effect::Normal; self.changed(); }
-            Some(tray::Choice::Mute) => self.mute_mic(),
-            _ => {}
-        }
+        while let Some((what, i)) = tray::chosen() { match what {
+            tray::Choice::StopRecording | tray::Choice::Record if self.engine.recording().is_some() => self.stop_record(),
+            tray::Choice::StopRecording => {}
+            tray::Choice::Record => self.start_record(),
+            tray::Choice::StopSounds => self.engine.stop_sounds(),
+            tray::Choice::NormalVoice => { self.graph.effect = Effect::Normal; self.changed(); }
+            tray::Choice::Voice => { self.graph.effect = command::next_voice(self.graph.effect, i); self.changed(); }
+            tray::Choice::Mute => self.mute_mic(),
+            // The menu says which one it means, so choosing it twice changes nothing more.
+            tray::Choice::MuteOn | tray::Choice::MuteOff => if self.graph.mic().is_some_and(|m| m.on == (what == tray::Choice::MuteOn)) { self.mute_mic(); },
+            tray::Choice::Preset => match self.graph.presets.iter().find(|p| command::key(&p.name) == i).map(|p| p.name.clone()) { Some(n) => self.use_preset(&n), None => tray::missing() },
+            tray::Choice::Sound => match command::find_sound(&self.graph.board().map_or(vec![], |b| soundboard::list(Path::new(b.1))), i) { Some(p) => self.engine.toggle_sound(p), None => tray::missing() },
+        } }
         if self.engine.recording().is_some_and(|r| r.error.lock().unwrap().is_some()) { self.stop_record(); } // a full disk or an unplugged drive
         if let Some(p) = self.engine.broken_sound() { self.say(format!("Could not play {}. Save it as MP3 and try again.", sounds::sound_name(&p))); }
         let sh = self.engine.shared.clone();
@@ -183,7 +201,7 @@ impl App {
         if self.engine.recording().is_some() { tip.push("Recording".to_string()); }
         if effect { tip.push(format!("{:?} voice", self.graph.effect)); }
         if state != MicState::Sent { tip.push(state.text().into()); }
-        tray::set(tray::State { tip: tip.join(", "), recording: self.engine.recording().is_some(), sounds: self.engine.any_sound(), effect, muted: self.graph.mic().map(|m| !m.on) });
+        tray::set(tray::State { tip: tip.join(", "), recording: self.engine.recording().is_some(), sounds: self.engine.any_sound(), effect: self.graph.effect, muted: self.graph.mic().map(|m| !m.on), real_mic: state == MicState::RealMic, presets: self.graph.presets.iter().map(|p| p.name.clone()).collect(), preset: self.graph.preset.clone() });
         if self.dirty.is_some_and(|d| d.elapsed() > Duration::from_millis(500)) {
             self.dirty = None;
             if let Err(e) = self.graph.save(&self.file) { self.say(format!("Could not save settings: {e}")); }
@@ -308,11 +326,13 @@ impl App {
         ui.horizontal(|ui| { ui.add_space(4.); if let Some(l) = &self.logo { ui.image((l.id(), Vec2::splat(28.))); } ui.label(bold("MicRouting", 16.)); });
         ui.add_space(16.);
         let rec = self.engine.recording().map(|r| clock(r.started.elapsed().as_secs()));
+        let y = glide(ui, "page light", self.page as u8 as f32 * 44.);
+        ui.painter().rect_filled(Rect::from_min_size(ui.cursor().min + vec2(0., y), vec2(ui.available_width(), 40.)), 12., PICKED);
         for (p, icon, name) in [(Page::Routing, ph::FLOW_ARROW, "Routing"), (Page::Voice, ph::MICROPHONE, "Voice"), (Page::Sounds, ph::MUSIC_NOTES, "Soundboard"), (Page::Recorder, ph::RECORD, "Recorder"), (Page::Settings, ph::GEAR_SIX, "Settings")] {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.), Sense::click());
             let on = self.page == p;
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
-            if on || resp.hovered() { ui.painter().rect_filled(r, 9., if on { PICKED } else { CARD }); }
+            if !on && resp.hovered() { ui.painter().rect_filled(r, 12., CARD); }
             focus_ring(ui, &resp, r);
             let c = if on { ACCENT } else { DIM };
             ui.painter().text(r.left_center() + vec2(12., 0.), Align2::LEFT_CENTER, icon, FontId::proportional(19.), if p == Page::Recorder && rec.is_some() { RED } else { c });
@@ -342,7 +362,7 @@ impl eframe::App for Window {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         let mut app = self.0.borrow_mut();
         app.minimized = ctx.input(|i| i.viewport().minimized == Some(true));
-        if app.minimized { app.stop_testing(); ctx.request_repaint_after(Duration::from_secs(1)); }
+        if app.minimized { app.stop_testing(); ctx.request_repaint_after(Duration::from_millis(200)); } // a Stream Deck button should not wait a second
         app.background();
     }
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) { self.0.borrow_mut().frame(ui); }
@@ -384,6 +404,7 @@ impl App {
             Page::Settings => self.settings(ui),
         } });
         if self.adding { self.add_window(&ctx); }
+        self.preset_window(&ctx);
         if let Some((text, _)) = self.note.as_ref().filter(|n| n.1.elapsed() < Duration::from_secs(7)) {
             egui::Area::new(Id::unique("note")).anchor(Align2::CENTER_BOTTOM, vec2(84., -18.)).order(egui::Order::Foreground).interactable(false).show(&ctx, |ui| {
                 egui::Frame::new().fill(PICKED).stroke(Stroke::new(1., ACCENT)).corner_radius(10).inner_margin(vec2(16., 10.)).show(ui, |ui| ui.add(Label::new(text.as_str()).extend()));
@@ -418,14 +439,23 @@ fn header(ui: &mut egui::Ui, title: &str, about: &str) {
     ui.add_space(12.);
 }
 fn primary(text: impl Into<String>) -> Button<'static> { Button::new(RichText::new(text).color(BG)).fill(ACCENT) }
-/// One of a few choices, like a preset.
-fn chip(text: impl Into<String>, on: bool) -> Button<'static> {
-    let b = Button::new(RichText::new(text).color(if on { BG } else { TEXT })).min_size(vec2(112., 36.)).corner_radius(10);
-    if on { b.fill(ACCENT) } else { b }
+/// A few choices side by side in one container. Gives the one that was clicked.
+fn segments(ui: &mut egui::Ui, items: &[(&str, &str, bool)]) -> Option<usize> {
+    let mut hit = None;
+    egui::Frame::new().fill(CARD).corner_radius(14).inner_margin(4.).show(ui, |ui| ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.;
+        for (i, (icon, name, on)) in items.iter().enumerate() {
+            let b = Button::new(RichText::new(format!("{icon}  {name}")).color(if *on { BG } else { TEXT })).min_size(vec2(96., 34.)).corner_radius(11);
+            let r = ui.add(b.fill(if *on { ACCENT } else { CARD }));
+            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, *on, *name));
+            if r.clicked() && !on { hit = Some(i); }
+        }
+    }));
+    hit
 }
-fn card(ui: &egui::Ui, r: Rect, on: bool, edge: Color32) { ui.painter().rect(r, CornerRadius::same(12), if on { CARD } else { CARD_OFF }, Stroke::new(1., edge), StrokeKind::Inside); }
+fn card(ui: &egui::Ui, r: Rect, on: bool, edge: Color32) { ui.painter().rect(r, CornerRadius::same(16), if on { CARD } else { CARD_OFF }, Stroke::new(1., edge), StrokeKind::Inside); }
 fn panel<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::new().fill(CARD).stroke(Stroke::new(1., EDGE)).corner_radius(12).inner_margin(16.).show(ui, |ui| { ui.set_width(ui.available_width()); add(ui) }).inner
+    egui::Frame::new().fill(CARD).corner_radius(18).inner_margin(18.).show(ui, |ui| { ui.set_width(ui.available_width()); add(ui) }).inner
 }
 /// A child area at a fixed place, for cards laid out by hand.
 fn at<R>(ui: &mut egui::Ui, r: Rect, salt: impl egui::AsIdSalt, layout: Layout, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
@@ -434,6 +464,15 @@ fn at<R>(ui: &mut egui::Ui, r: Rect, salt: impl egui::AsIdSalt, layout: Layout, 
 fn glyph(ui: &egui::Ui, r: Rect, icon: &str, c: Color32) {
     ui.painter().rect_filled(r, 9., FIELD);
     ui.painter().text(r.center(), Align2::CENTER_CENTER, icon, FontId::proportional(r.height() * 0.6), c);
+}
+/// Moves towards `to`, fast at first and softly at the end. At once when Windows is set to show no animations.
+fn glide(ui: &egui::Ui, id: &str, to: f32) -> f32 {
+    let (id, dt) = (Id::unique(id), ui.input(|i| i.stable_dt).min(0.05));
+    let from = ui.data(|d| d.get_temp::<f32>(id)).filter(|_| ui.style().animation_time > 0.).unwrap_or(to);
+    let now = to + (from - to) * (-20. * dt).exp();
+    let now = if (now - to).abs() < 0.5 { to } else { ui.ctx().request_repaint(); now };
+    ui.data_mut(|d| d.insert_temp(id, now));
+    now
 }
 fn focus_ring(ui: &egui::Ui, resp: &Response, r: Rect) { if resp.has_focus() { ui.painter().rect_stroke(r.expand(2.), 10., Stroke::new(1.5, TEXT), StrokeKind::Outside); } }
 fn toggle(ui: &mut egui::Ui, on: &mut bool, label: &str) -> Response {
@@ -446,13 +485,25 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, label: &str) -> Response {
     focus_ring(ui, &resp, r);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
-/// A slider from 0 to `max`, in whole percents.
+/// A thick bar from 0 to `max`, in whole percents. A mark shows 100% when it can go further.
 fn slide(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32) -> Response {
-    ui.spacing_mut().slider_width = width;
-    let mut x = *v * 100.;
-    let r = ui.add(Slider::new(&mut x, 0. ..=max * 100.).show_value(false));
-    if r.changed() { *v = x.round() / 100.; }
-    r
+    let (r, mut resp) = ui.allocate_exact_size(vec2(width, 18.), Sense::click_and_drag());
+    let mut to = *v;
+    if let Some(p) = resp.interact_pointer_pos() { to = (p.x - r.left() - 9.) / (r.width() - 18.) * max; }
+    if resp.has_focus() {
+        ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+        ui.input(|i| to += 0.05 * (i.num_presses(Key::ArrowRight) as f32 - i.num_presses(Key::ArrowLeft) as f32));
+    }
+    let to = (to.clamp(0., max) * 100.).round() / 100.;
+    if to != *v { *v = to; resp.mark_changed(); }
+    resp.widget_info(|| egui::WidgetInfo::slider(true, (*v * 100.) as f64, ""));
+    let x = |v: f32| r.left() + 9. + (r.width() - 18.) * v / max;
+    ui.painter().rect_filled(r, 9., FIELD);
+    if *v > 0. { ui.painter().rect_filled(Rect::from_min_max(r.min, pos2(x(*v) + 9., r.max.y)), 9., ACCENT.gamma_multiply(if resp.hovered() || resp.dragged() { 0.95 } else { 0.8 })); }
+    if max > 1. { ui.painter().circle_filled(pos2(x(1.), r.center().y), 2., if *v > 1.04 { BG } else { DIM }); }
+    ui.painter().circle_filled(pos2(x(*v), r.center().y), 6., TEXT);
+    focus_ring(ui, &resp, r);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 /// -60 dB to 0 dB, left to right.
 fn meter(ui: &mut egui::Ui, level: f32, on: bool) {
@@ -487,6 +538,83 @@ mod tests {
             let button = |pressed| Event::PointerButton { pos, button: Primary, pressed, modifiers: Modifiers::NONE };
             for e in [vec![], vec![Event::PointerMoved(pos)], vec![button(true)], vec![button(false)], vec![]] { self.frame(e); }
         }
+    }
+    /// Starts the engine, which opens the virtual cable, so run by hand: cargo test -- --ignored presets_switch
+    #[test]
+    #[ignore]
+    fn presets_switch_save_rename_and_undo() {
+        let dir = std::env::temp_dir().join(format!("microuting-presets-{}", std::process::id()));
+        let mut g = Graph { sources: vec![], wires: vec![], told_tray: true, ..Default::default() };
+        let id = g.add_app(r"C:\none\player.exe", "Player");
+        g.save(&dir.join("settings.json")).unwrap();
+        let ctx = egui::Context::default();
+        let mut app = App::new(dir.join("settings.json"), dir.clone());
+        app.dress(&ctx);
+        let mut h = Hand { ctx, app, t: 0. };
+        h.frame(vec![]);
+        let volume = |h: &Hand| h.app.graph.source(id).unwrap().volume;
+        let make = |h: &mut Hand, name: &str| {
+            h.app.editing = Some(presets::Edit { was: None, name: String::new(), icon: "music".into() });
+            h.frame(vec![]);
+            h.frame(vec![]);
+            h.frame(vec![Event::Text(name.into())]);
+            h.frame(vec![Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+            h.frame(vec![]);
+        };
+        make(&mut h, "One");
+        assert_eq!((h.app.graph.presets.len(), h.app.graph.preset.as_str()), (1, "One"));
+        h.app.graph.sources[0].volume = 0.3;
+        make(&mut h, "one"); // the same name in small letters is refused
+        assert_eq!(h.app.graph.presets.len(), 1);
+        h.app.editing = None;
+        make(&mut h, "Two");
+        assert_eq!((h.app.graph.presets.len(), volume(&h)), (2, 0.3));
+        h.click(240., 118.); // the first preset
+        assert_eq!((h.app.graph.preset.as_str(), volume(&h), h.app.back.len()), ("One", 1., 0));
+        h.app.graph.sources[0].volume = 0.6; // a change nobody saved
+        h.app.use_preset("Two");
+        h.app.use_preset("Two"); // a double click must not lose it
+        assert_eq!((volume(&h), h.app.back.len()), (0.3, 1));
+        h.app.undo();
+        assert_eq!((h.app.graph.preset.as_str(), volume(&h)), ("One", 0.6));
+        // A deleted preset comes back even after a switch, and brings no wire or volume with it.
+        h.app.delete_preset("One");
+        h.app.use_preset("Two");
+        h.app.graph.sources[0].volume = 0.7;
+        h.app.undo();
+        assert_eq!((h.app.graph.preset.as_str(), volume(&h)), ("", 0.6));
+        h.app.graph.sources[0].volume = 0.7;
+        h.app.undo();
+        assert_eq!((h.app.graph.preset.as_str(), h.app.graph.presets[0].name.as_str(), volume(&h)), ("One", "One", 0.7));
+        // Saving over a preset can be undone too; what is heard now stays.
+        h.app.save_as("One");
+        h.app.undo();
+        assert_eq!((h.app.graph.presets[0].sources[0].volume, volume(&h)), (1., 0.7));
+        // After a switch and a new name, that undo mends the saved preset and leaves the one in use alone.
+        h.app.save_as("One");
+        h.app.use_preset("Two");
+        h.app.finish_edit(presets::Edit { was: Some("One".into()), name: "Uno".into(), icon: "star".into() });
+        h.app.undo();
+        let p = &h.app.graph.presets[0];
+        assert_eq!((h.app.graph.preset.as_str(), volume(&h), p.name.as_str(), p.icon.as_str(), p.sources[0].volume), ("Two", 0.3, "Uno", "star", 1.));
+        h.app.delete_preset("Uno");
+        make(&mut h, "uno");
+        h.app.undo();
+        assert_eq!(h.app.graph.presets.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Uno 2", "Two", "uno"]);
+        h.app.delete_preset("uno");
+        h.app.back.clear();
+        h.app.finish_edit(presets::Edit { was: Some("Uno 2".into()), name: "One".into(), icon: "music".into() });
+        h.app.use_preset("One");
+        let rename = |to: &str| presets::Edit { was: Some("One".into()), name: to.into(), icon: "game".into() };
+        h.app.finish_edit(rename("two"));
+        assert!(h.app.editing.take().is_some(), "a name that is taken is refused");
+        h.app.finish_edit(rename(" Ga&me "));
+        assert_eq!(h.app.graph.presets[0].icon, "game");
+        assert_eq!((h.app.graph.preset.as_str(), h.app.graph.presets[0].name.as_str()), ("Game", "Game"));
+        h.app.graph.preset = "Two".into();
+        h.app.graph.one_click = false;
+        h.click(240., 118.); // now a click only picks
+        assert_eq!((h.app.graph.preset.as_str(), h.app.picked_preset.as_str()), ("Two", "Game"));
     }
     /// Opens the virtual cable and sends silence, so run by hand: cargo test -- --ignored a_recording_goes_on
     #[test]

@@ -1,8 +1,9 @@
 //! Mic clean-up. Works on 10 ms mono frames at 48 kHz. Only the mic goes through here.
+use dfn3_rs::Denoiser;
 use nnnoiseless::DenoiseState;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex32};
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 pub const FRAME: usize = 480;
 pub const RATE: f32 = 48000.;
@@ -20,7 +21,7 @@ pub struct CleanSettings {
 }
 impl CleanSettings {
     pub const OFF: Self = Self { noise: 0., breath: 0., rumble: 0., echo: 0., even: 0. };
-    pub const NATURAL: Self = Self { noise: 0.7, breath: 0.3, rumble: 0.4, echo: 0., even: 0. };
+    pub const NATURAL: Self = Self { noise: 0.9, breath: 0.3, rumble: 0.4, echo: 0., even: 0. };
     pub const CLEAN: Self = Self { noise: 1., breath: 0.7, rumble: 0.6, echo: 0.3, even: 0. };
     pub const NOISY_ROOM: Self = Self { noise: 1., breath: 1., rumble: 0.8, echo: 0.6, even: 0.3 };
 }
@@ -114,9 +115,14 @@ impl Dereverb {
     }
 }
 
+fn listen(ear: &mut DenoiseState<'static>, x: &[f32; FRAME]) -> f32 { ear.process_frame(&mut [0.; FRAME], &x.map(|v| v * 32768.)) }
+
 pub struct Cleaner {
     hp: [Biquad; 2], hp_hz: f32,
-    rnn: Box<DenoiseState<'static>>, dry: [f32; FRAME],
+    // shortcut: takes about a third of a core on processors without AVX2 (before 2013), swap in nnnoiseless there if anyone needs it
+    denoiser: Box<Denoiser>,
+    /// The small filter only answers "is this a voice?", once before the noise is gone and once after.
+    ears: [Box<DenoiseState<'static>>; 2], heard: [f32; 4],
     dereverb: Dereverb,
     gate: f32, hold: u32,
     env: f32,
@@ -125,9 +131,11 @@ pub struct Cleaner {
 }
 impl Cleaner {
     pub fn new() -> Self {
-        Self { hp: Default::default(), hp_hz: 0., rnn: DenoiseState::new(), dry: [0.; FRAME], dereverb: Dereverb::new(), gate: 1., hold: 0, env: 0., voice: 0. }
+        let mut denoiser = Box::new(Denoiser::new());
+        denoiser.set_thresholds(-100., 100., 100.); // never take the shortcuts, they let noise through
+        Self { hp: Default::default(), hp_hz: 0., denoiser, ears: [DenoiseState::new(), DenoiseState::new()], heard: [0.; 4], dereverb: Dereverb::new(), gate: 1., hold: 0, env: 0., voice: 0. }
     }
-    /// Constant 20 ms delay whatever the settings, so moving a slider never jumps.
+    /// Constant 40 ms delay whatever the settings, so moving a slider never jumps.
     pub fn process(&mut self, s: &CleanSettings, x: &mut [f32; FRAME]) {
         for v in x.iter_mut() { *v = if v.is_finite() { v.clamp(-4., 4.) } else { 0. }; }
         if s.rumble > 0. {
@@ -135,14 +143,17 @@ impl Cleaner {
             if hz != self.hp_hz { self.hp_hz = hz; self.hp[0].high_pass(hz, 0.541); self.hp[1].high_pass(hz, 1.307); }
             for v in x.iter_mut() { let y = self.hp[0].run(*v); *v = self.hp[1].run(y); }
         }
-        let input = x.map(|v| v * 32768.);
-        let mut wet = [0.; FRAME];
-        self.voice = self.rnn.process_frame(&mut wet, &input);
-        for i in 0..FRAME {
-            let dry = std::mem::replace(&mut self.dry[i], x[i]);
-            x[i] = dry + (wet[i] / 32768. - dry) * s.noise;
-        }
-        self.dereverb.run(x, s.echo);
+        else if self.hp_hz != 0. { (self.hp, self.hp_hz) = (Default::default(), 0.); } // or an old sound would thump when it comes back
+        let raw = listen(&mut self.ears[0], x);
+        self.heard.rotate_left(1); // the cleaned sound comes 30 ms after the raw one
+        self.heard[3] = raw;
+        let limit = if s.noise < 1. { -20. * (1. - s.noise).log10() } else { 100. };
+        self.denoiser.set_attenuation_limit_smooth(limit, Duration::from_millis(20));
+        let snr = self.denoiser.process_frame(x);
+        let clean = listen(&mut self.ears[1], x);
+        // Knocks and keys fool one of the three, rarely all of them. A quiet mic in a loud room is near 0 dB, so -10 is the line.
+        self.voice = if s.noise > 0. && snr <= -10. { 0. } else { clean.min(self.heard.iter().fold(0., |m, v| v.max(m))) };
+        self.dereverb.run(x, s.echo); // 10 ms later, so the gate below opens before the word starts
 
         if self.voice > 0.6 { self.hold = 25 } else { self.hold = self.hold.saturating_sub(1) } // 250 ms
         let target = if self.hold > 0 { 1. } else { db(-36. * s.breath) };
@@ -193,19 +204,20 @@ mod tests {
     fn off_changes_nothing_but_time() {
         let x: Vec<f32> = noise(48000).iter().map(|v| v * 0.1).collect();
         let y = run(CleanSettings::OFF, &x);
-        let d = 2 * FRAME;
+        let d = 4 * FRAME;
         let worst = (d..48000).map(|i| (y[i] - x[i - d]).abs()).fold(0., f32::max);
         assert!(worst < 1e-4, "{worst}");
     }
     #[test]
     fn denoised_path_lines_up_with_the_dry_path() {
         // Otherwise half-strength noise removal would sound hollow.
-        let x = noise(48000 * 2);
-        let mut c = Cleaner::new();
+        let x = noise(48000);
+        let mut d = Denoiser::new();
+        d.set_thresholds(-100., 100., 100.);
+        let y: Vec<f32> = x.chunks_exact(FRAME).flat_map(|f| { let mut f: [f32; FRAME] = std::array::from_fn(|k| f[k] * 0.1); d.process_frame(&mut f); f }).collect();
         let (mut best, mut at) = (0., 0);
-        let y: Vec<f32> = x.chunks_exact(FRAME).flat_map(|f| { let i: [f32; FRAME] = std::array::from_fn(|k| f[k] * 3000.); let mut o = [0.; FRAME]; c.rnn.process_frame(&mut o, &i); o }).collect();
-        for d in 0..1500 { let s: f32 = (2000..8000).map(|i| y[i] * x[i - d]).sum(); if s > best { best = s; at = d; } }
-        assert_eq!(at, FRAME);
+        for d in 0..2000 { let s: f32 = (2000..8000).map(|i| y[i] * x[i - d]).sum(); if s > best { best = s; at = d; } }
+        assert_eq!(at, 3 * FRAME);
     }
     #[test]
     fn rumble_goes_voice_range_stays() {
@@ -235,7 +247,7 @@ mod tests {
             v * 0.2 * if t < 0.2 { 0. } else if t < 0.4 { 1. } else { 10f32.powf(-3. * (t - 0.4) / 0.4) }
         }).collect();
         let y = run(CleanSettings { echo: 1., ..CleanSettings::OFF }, &x);
-        let d = 2 * FRAME;
+        let d = 4 * FRAME;
         let part = |a: usize, b: usize| level(&y[a + d..b + d]) - level(&x[a..b]);
         assert!(part(9600, 12000).abs() < 3., "start {}", part(9600, 12000));
         assert!(part(24000, 33600) < -8., "tail {}", part(24000, 33600));

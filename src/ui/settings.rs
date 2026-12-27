@@ -60,15 +60,39 @@ impl App {
                     if ui.button("Change folder").clicked() { self.pick(Pick::Recordings); }
                     if !self.graph.recordings.is_empty() && ui.button("Use Music").clicked() { self.graph.recordings.clear(); self.changed(); }
                 });
-                ui.horizontal(|ui| for (q, name) in [(Quality::Small, "Small"), (Quality::Standard, "Standard"), (Quality::High, "High")] {
-                    if ui.add(chip(name, self.graph.quality == q)).clicked() && self.graph.quality != q { self.graph.quality = q; self.changed(); }
-                });
+                let all = [Quality::Small, Quality::Standard, Quality::High];
+                let now = self.graph.quality;
+                if let Some(i) = segments(ui, &[(ph::MICROPHONE, "Small", now == all[0]), (ph::DISC, "Standard", now == all[1]), (ph::DIAMOND, "High", now == all[2])]) { self.graph.quality = all[i]; self.changed(); }
                 ui.label(dim(match self.graph.quality {
                     Quality::Small => "One channel, 16-bit. Good for voices. About 350 MB an hour.",
                     Quality::Standard => "Stereo, 16-bit, like a CD. About 700 MB an hour.",
                     Quality::High => "Stereo, 24-bit, for editing later. About 1 GB an hour.",
                 }));
                 if self.engine.recording().is_some() { ui.label(dim("A change here starts with the next recording.")); }
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Presets", 16.));
+                ui.horizontal(|ui| {
+                    if toggle(ui, &mut self.graph.one_click, "One click switches the preset").changed() { self.changed(); }
+                    ui.label("One click switches the preset");
+                });
+                ui.label(dim(if self.graph.one_click { "In Routing, a click on a preset uses it at once." } else { "In Routing, a click only picks a preset. \"Set as active\" uses it." }));
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
+                ui.label(bold("Stream Deck and OpenDeck", 16.));
+                ui.label("Choose what the button does. The command is copied; paste it in your deck.");
+                let mut copy = None;
+                ui.horizontal(|ui| {
+                    for (icon, name, args) in [(ph::MICROPHONE_SLASH, "Mute", "--mute"), (ph::RECORD, "Record", "--record"), (ph::STOP, "Stop sounds", "--stop-sounds")] { if ui.button(format!("{icon}  {name}")).clicked() { copy = Some(args.to_string()); } }
+                    let sounds = self.graph.board().map_or(vec![], |b| command::sound_names(&soundboard::list(Path::new(b.1))).into_iter().filter(|n| !n.contains(command::ODD)).collect());
+                    for (icon, what, flag, names) in [(ph::STACK, "Preset", "--preset", self.graph.presets.iter().map(|p| p.name.clone()).collect::<Vec<_>>()), (ph::MASK_HAPPY, "Voice", "--voice", crate::fx::EFFECTS.map(|e| format!("{e:?}")).into()), (ph::MUSIC_NOTES, "Sound", "--sound", sounds)] {
+                        ui.add_enabled_ui(!names.is_empty(), |ui| ui.menu_button(format!("{icon}  {what}  {}", ph::CARET_DOWN), |ui| egui::ScrollArea::vertical().max_height(300.).show(ui, |ui| for n in &names { if ui.button(n).clicked() { copy = Some(format!("{flag} {n}")); ui.close(); } })));
+                    }
+                });
+                if let Some(args) = copy { ui.ctx().copy_text(command::line(&args)); self.say("Copied. Now paste it in your deck."); }
+                ui.label(dim("OpenDeck: add Run Command, paste it in Key down, and tick Show on key to see Muted or Mic on. Stream Deck: add System, then Open, and paste it. MicRouting must be running."));
             });
             ui.add_space(6.);
             panel(ui, |ui| {
