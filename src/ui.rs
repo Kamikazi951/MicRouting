@@ -5,7 +5,7 @@ mod routing;
 mod settings;
 mod sounds;
 mod voice;
-use crate::{apps::Snapshot, command, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_voice_app, same_app}, icons, pick, soundboard, tray};
+use crate::{apps::Snapshot, command, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_voice_app, same_app}, icons, pick, soundboard, tray, update};
 use eframe::egui::{self, Align, Align2, Button, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Key, Label, Layout, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextureHandle, UiBuilder, Vec2, pos2, vec2};
 use egui_phosphor::regular as ph;
 use std::{cell::RefCell, collections::HashMap, fs, path::{Path, PathBuf}, rc::Rc, sync::{Arc, atomic::Ordering::Relaxed, mpsc}, time::{Duration, Instant}};
@@ -51,7 +51,7 @@ pub struct App {
     mics: Vec<String>, phones: Vec<String>, takes: Vec<recorder::Take>, heard: Instant,
     /// Since when the mic is missing, whether the user was told, and the last one that worked.
     mic_gone: Option<Instant>, mic_told: bool, mic_name: String, into_told: bool, guess_told: bool, minimized: bool,
-    picking: Option<(Pick, mpsc::Receiver<PathBuf>)>, sounds: Vec<PathBuf>, sound_search: String, effects: bool,
+    picking: Option<(Pick, mpsc::Receiver<PathBuf>)>, sounds: Vec<PathBuf>, sound_search: String, tab: voice::Tab,
     /// Where the window was, and if it filled the screen.
     place: Option<(Rect, bool)>,
     /// What each filter goes back to when it is switched on again.
@@ -69,7 +69,7 @@ impl App {
         if graph.default_mic { engine.set_default_mic(true, String::new()); }
         Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, search: String::new(), rename: None,
             icons: HashMap::new(), icon_budget: 0, src_level: HashMap::new(), out_level: [0.; 3], mic_level: [0.; 2],
-            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), effects: false, place: None, last_clean: [1., 0.7, 0.6, 0.3, 0.3], editing: None, picked_preset: String::new(), back: vec![] }
+            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
     }
     /// A new window opens where the last one was.
     pub fn viewport(&self) -> egui::ViewportBuilder {
@@ -166,6 +166,7 @@ impl App {
             tray::Choice::StopSounds => self.engine.stop_sounds(),
             tray::Choice::NormalVoice => { self.graph.effect = Effect::Normal; self.changed(); }
             tray::Choice::Voice => { self.graph.effect = command::next_voice(self.graph.effect, i); self.changed(); }
+            tray::Choice::Update => self.update(),
             tray::Choice::Mute => self.mute_mic(),
             // The menu says which one it means, so choosing it twice changes nothing more.
             tray::Choice::MuteOn | tray::Choice::MuteOff => if self.graph.mic().is_some_and(|m| m.on == (what == tray::Choice::MuteOn)) { self.mute_mic(); },
@@ -192,6 +193,15 @@ impl App {
             // Bluetooth and USB mics can be late when Windows starts.
             if !self.mic_told && since.elapsed() > Duration::from_secs(if self.mic_name.is_empty() { 20 } else { 3 }) { self.mic_told = true; if self.mic_blocked() { self.notify("Your mic gives no sound", "Friends cannot hear you. MicRouting's Settings page shows what to check."); } else { self.notify("Your mic is not connected", "Friends cannot hear you."); } }
         }
+        update::RECORDING.store(self.engine.recording().is_some(), Relaxed);
+        if self.graph.updates { update::daily(); }
+        let newer = if let update::State::Found(r) = update::state() { Some(r.version) } else { None };
+        if let Some(v) = newer.as_ref().filter(|v| **v != self.graph.told_update) {
+            self.graph.told_update = v.clone();
+            self.dirty = Some(Instant::now());
+            self.notify(&format!("MicRouting {v} is ready"), if self.seen() { "Click Update when you are not in a call." } else { "Right-click this icon and choose Update when you are not in a call." });
+        }
+        if let Some(why) = update::failed() { self.notify("The update did not work", &why); }
         let into = sh.pc_into_cable.load(Relaxed);
         if into && !self.into_told && !self.seen() { tray::tell("Friends hear all your PC's sound", "Click this icon to fix it."); }
         self.into_told = into;
@@ -201,11 +211,16 @@ impl App {
         if self.engine.recording().is_some() { tip.push("Recording".to_string()); }
         if effect { tip.push(format!("{:?} voice", self.graph.effect)); }
         if state != MicState::Sent { tip.push(state.text().into()); }
-        tray::set(tray::State { tip: tip.join(", "), recording: self.engine.recording().is_some(), sounds: self.engine.any_sound(), effect: self.graph.effect, muted: self.graph.mic().map(|m| !m.on), real_mic: state == MicState::RealMic, presets: self.graph.presets.iter().map(|p| p.name.clone()).collect(), preset: self.graph.preset.clone() });
+        tray::set(tray::State { tip: tip.join(", "), recording: self.engine.recording().is_some(), sounds: self.engine.any_sound(), effect: self.graph.effect, muted: self.graph.mic().map(|m| !m.on), real_mic: state == MicState::RealMic, presets: self.graph.presets.iter().map(|p| p.name.clone()).collect(), preset: self.graph.preset.clone(), update: newer });
         if self.dirty.is_some_and(|d| d.elapsed() > Duration::from_millis(500)) {
             self.dirty = None;
             if let Err(e) = self.graph.save(&self.file) { self.say(format!("Could not save settings: {e}")); }
         }
+    }
+    /// The installer closes this copy, so nothing may be lost by that.
+    fn update(&mut self) {
+        if self.engine.recording().is_some() { self.notify("Stop the recording first", "Then update."); return; }
+        update::install(if self.seen() { "--open" } else { "--hidden" });
     }
     fn stop_testing(&mut self) { self.engine.preview_stop(); self.listen(false); if self.engine.testing { self.engine.testing = false; self.engine.sync(&self.graph); } }
     fn changed(&mut self) { self.engine.sync(&self.graph); self.dirty = Some(Instant::now()); }
@@ -350,7 +365,21 @@ impl App {
                 let b = Button::new(RichText::new(if on { format!("{}  Mute my mic", ph::MICROPHONE) } else { format!("{}  Unmute my mic", ph::MICROPHONE_SLASH) }).color(if on { TEXT } else { BG })).corner_radius(9);
                 if ui.add_sized(vec2(ui.available_width(), 36.), if on { b } else { b.fill(WARN) }).on_hover_text("Silent in every program that uses the virtual mic, and in recordings. Muting in Discord mutes only Discord.").clicked() { self.mute_mic(); }
             }
+            self.update_button(ui);
         });
+    }
+}
+
+impl App {
+    /// Only there when there is something to install.
+    fn update_button(&mut self, ui: &mut egui::Ui) {
+        let (text, ready) = match update::state() {
+            update::State::Found(r) => (format!("{}  Update to {}", ph::ARROW_CIRCLE_DOWN, r.version), true),
+            update::State::Loading(_, n) => (format!("Downloading {} MB", n >> 20), false),
+            update::State::Installing => ("Installing".into(), false),
+            _ => return,
+        };
+        ui.add_enabled_ui(ready, |ui| if ui.add_sized(vec2(ui.available_width().min(144.), 36.), primary(text).corner_radius(9)).on_hover_text("Installs by itself and opens again. Friends do not hear you for a few seconds.").clicked() { self.update(); });
     }
 }
 
@@ -486,7 +515,9 @@ fn toggle(ui: &mut egui::Ui, on: &mut bool, label: &str) -> Response {
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 /// A thick bar from 0 to `max`, in whole percents. A mark shows 100% when it can go further.
-fn slide(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32) -> Response {
+fn slide(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32) -> Response { slide_from(ui, v, max, width, 0.) }
+/// `zero` is where the coloured part starts.
+fn slide_from(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32, zero: f32) -> Response {
     let (r, mut resp) = ui.allocate_exact_size(vec2(width, 18.), Sense::click_and_drag());
     let mut to = *v;
     if let Some(p) = resp.interact_pointer_pos() { to = (p.x - r.left() - 9.) / (r.width() - 18.) * max; }
@@ -495,11 +526,12 @@ fn slide(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32) -> Response {
         ui.input(|i| to += 0.05 * (i.num_presses(Key::ArrowRight) as f32 - i.num_presses(Key::ArrowLeft) as f32));
     }
     let to = (to.clamp(0., max) * 100.).round() / 100.;
-    if to != *v { *v = to; resp.mark_changed(); }
+    if (to - *v).abs() > 0.005 { *v = to; resp.mark_changed(); }
     resp.widget_info(|| egui::WidgetInfo::slider(true, (*v * 100.) as f64, ""));
     let x = |v: f32| r.left() + 9. + (r.width() - 18.) * v / max;
     ui.painter().rect_filled(r, 9., FIELD);
-    if *v > 0. { ui.painter().rect_filled(Rect::from_min_max(r.min, pos2(x(*v) + 9., r.max.y)), 9., ACCENT.gamma_multiply(if resp.hovered() || resp.dragged() { 0.95 } else { 0.8 })); }
+    if *v != zero { let (a, b) = (x(v.min(zero)) - 9., x(v.max(zero)) + 9.); ui.painter().rect_filled(Rect::from_min_max(pos2(a, r.min.y), pos2(b, r.max.y)), 9., ACCENT.gamma_multiply(if resp.hovered() || resp.dragged() { 0.95 } else { 0.8 })); }
+    if zero > 0. { ui.painter().circle_filled(pos2(x(zero), r.center().y), 2., DIM); }
     if max > 1. { ui.painter().circle_filled(pos2(x(1.), r.center().y), 2., if *v > 1.04 { BG } else { DIM }); }
     ui.painter().circle_filled(pos2(x(*v), r.center().y), 6., TEXT);
     focus_ring(ui, &resp, r);

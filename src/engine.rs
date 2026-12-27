@@ -518,7 +518,7 @@ fn play_preview(sh: &Shared, run: u32) -> Res<()> {
     real_time();
     let audio = sh.preview_audio.lock().unwrap().clone();
     let name = sh.hp_device.lock().unwrap().clone();
-    let (mut c, mut fx, mut at, mut frame, mut left) = (Cleaner::new(), Fx::new(), 0, [0.; FRAME], 0);
+    let (mut c, mut fx, mut limit, mut at, mut frame, mut left) = (Cleaner::new(), Fx::new(), Limiter::new(), 0, [0.; FRAME], 0);
     play(&find_device(Direction::Render, &name)?, || sh.preview.load(Relaxed) != 3 || sh.preview_run.load(Relaxed) != run, |n, out| {
         for _ in 0..n {
             if left == 0 {
@@ -531,9 +531,10 @@ fn play_preview(sh: &Shared, run: u32) -> Res<()> {
                 fx.process(set.1, &mut frame);
                 left = FRAME;
             }
-            let v = frame[FRAME - left].clamp(-0.89, 0.89);
+            let mut v = [frame[FRAME - left]; 2];
             left -= 1;
-            out.extend([v, v]);
+            limit.process(&mut v); // as friends hear it
+            out.extend(v);
         }
     })
 }

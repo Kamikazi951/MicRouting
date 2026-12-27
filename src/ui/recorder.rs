@@ -13,6 +13,7 @@ pub fn takes(folder: &Path) -> Vec<Take> {
 impl App {
     /// With nothing chosen, records the whole talk: the voice app that is open and the user's own voice.
     pub(super) fn start_record(&mut self) {
+        if update::state() == update::State::Installing { return self.say("MicRouting is updating. Record when it opens again."); }
         if !self.graph.wires.iter().any(|w| w.to == Output::Recorder && w.on) {
             let call = self.snap.apps.iter().filter(|a| a.has_audio && is_voice_app(&a.exe)).max_by_key(|a| a.playing).cloned();
             if call.is_none() && !self.mic_live() { return self.say("Nothing to record yet. Switch on a sound under What to record."); }

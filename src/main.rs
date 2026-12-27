@@ -13,6 +13,7 @@ mod recorder;
 mod soundboard;
 mod tray;
 mod ui;
+mod update;
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
 

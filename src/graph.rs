@@ -57,6 +57,10 @@ pub struct Graph {
     pub preset: String,
     /// A click on a preset switches at once; otherwise it only picks it, and "Set as active" switches.
     pub one_click: bool,
+    /// Ask GitHub for a newer version once a day.
+    pub updates: bool,
+    /// The newest version the user was told about, so each one is announced once.
+    pub told_update: String,
 }
 impl Default for Graph {
     fn default() -> Self {
@@ -75,6 +79,8 @@ impl Default for Graph {
             presets: vec![],
             preset: String::new(),
             one_click: true,
+            updates: true,
+            told_update: String::new(),
         }
     }
 }
@@ -200,6 +206,7 @@ impl Graph {
         for p in self.sources.iter_mut().map(|s| &mut s.pos).chain(&mut self.output_pos) { *p = p.filter(|p| ok(*p)); }
         let c = &mut self.clean;
         for v in [&mut c.noise, &mut c.breath, &mut c.rumble, &mut c.echo, &mut c.even] { *v = if v.is_finite() { v.clamp(0., 1.) } else { 0. }; }
+        for v in &mut c.tone { *v = if v.is_finite() { v.clamp(-12., 12.) } else { 0. }; }
         self
     }
     /// A missing file gives defaults; a damaged one is kept beside it as `.bad`.

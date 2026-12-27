@@ -3,18 +3,20 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # builds and tests the installer without publishing it
 permissions:
   contents: write
 jobs:
   installer:
     runs-on: windows-2025
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Check that the tag is the program's version
         shell: pwsh
         run: |
           $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
-          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, but Cargo.toml says $v" }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and "v$v" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, but Cargo.toml says $v" }
           "VERSION=$v" >> $env:GITHUB_ENV
       - run: cargo test --locked
       - run: cargo build --release --locked
@@ -36,6 +38,13 @@ jobs:
           if (!(Get-Process MicRouting -ErrorAction SilentlyContinue)) { throw 'does not stay open' }
           Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
           if (Get-Process MicRouting -ErrorAction SilentlyContinue) { throw 'the old copy was not closed' }
+          Start-Process $app '--hidden'; Start-Sleep 5; $old = (Get-Process MicRouting).Id
+          # What the Update button does. -Wait would also wait for the new copy, which stays open.
+          $p = Start-Process $setup '/SILENT /NORESTART /NOCANCEL /RELAUNCH=--hidden' -PassThru
+          if (!$p.WaitForExit(120000) -or $p.ExitCode) { throw 'the update failed' }
+          Start-Sleep 5
+          $new = Get-CimInstance Win32_Process -Filter "Name='MicRouting.exe'"
+          if (!$new -or $new.ProcessId -eq $old -or $new.CommandLine -notlike '*--hidden') { throw 'the update did not open the new copy' }
           Remove-ItemProperty $run MicRouting # what the switch in Settings does
           Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
           if ((Get-ItemProperty $run).MicRouting) { throw 'an update switched Start with Windows on again' }
@@ -43,6 +52,7 @@ jobs:
           Start-Process (Get-ChildItem "$env:LOCALAPPDATA\Programs\MicRouting\unins*.exe").FullName '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 3
           if ((Test-Path $app) -or (Get-ItemProperty $run).MicRouting) { throw 'left something behind' }
       - name: Publish
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

@@ -7,8 +7,20 @@ const FILTERS: [(&str, &str, &str); 5] = [
     (ph::WIND, "Breath and keys", "Lowers the mic when you are not talking"),
     (ph::VIBRATE, "Pops and rumble", "Air hitting the mic and desk bumps"),
     (ph::HOUSE, "Room echo", "Makes an empty room sound closer"),
-    (ph::EQUALIZER, "Even volume", "Quiet and loud words come closer together"),
+    (ph::SPEAKER_HIGH, "Auto volume", "Lifts a quiet voice, holds back a loud one"),
 ];
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Tab { Filters, Tone, Effects }
+/// A name, what it sounds like, the four tones and the automatic volume.
+const STYLES: [(&str, &str, &str, [f32; 4], f32); 5] = [
+    (ph::USER, "Plain", "Your voice as it is", [0.; 4], 0.),
+    (ph::MICROPHONE_STAGE, "Radio host", "Deep, close and clear", [6., -2.5, 4., 3.], 0.9),
+    (ph::FLAME, "Warm", "Soft and full", [4., 1.5, -1., -2.], 0.6),
+    (ph::CHAT_CIRCLE, "Clear", "Easy to follow in a game", [-2., -3., 5., 2.], 0.7),
+    (ph::SUN, "Bright", "Light, with more air", [-1., -1.5, 2.5, 6.], 0.5),
+];
+const TONES: [(&str, &str); 4] = [("Bass", "Depth and warmth"), ("Body", "Less of it sounds less boxy"), ("Clarity", "Words are easier to follow"), ("Air", "Sparkle, and the S sounds")];
 
 const EFFECTS: [(&str, &str, &str, Effect); 9] = [
     (ph::USER, "Normal", "Just your cleaned voice", Effect::Normal),
@@ -28,10 +40,11 @@ impl App {
         let before = self.graph.clean;
         let mut c = before;
         ui.horizontal_top(|ui| {
-            if let Some(i) = segments(ui, &[(ph::SLIDERS_HORIZONTAL, "Filters", !self.effects), (ph::MASK_HAPPY, "Effects", self.effects)]) { self.effects = i == 1; }
-            if self.effects { return; }
+            if let Some(i) = segments(ui, &[(ph::SLIDERS_HORIZONTAL, "Filters", self.tab == Tab::Filters), (ph::EQUALIZER, "Tone", self.tab == Tab::Tone), (ph::MASK_HAPPY, "Effects", self.tab == Tab::Effects)]) { self.tab = [Tab::Filters, Tab::Tone, Tab::Effects][i]; }
+            if self.tab != Tab::Filters { return; }
             ui.add_space(8.);
-            let sets = [CleanSettings::NATURAL, CleanSettings::CLEAN, CleanSettings::NOISY_ROOM, CleanSettings::OFF];
+            let sets = [CleanSettings::NATURAL, CleanSettings::CLEAN, CleanSettings::NOISY_ROOM].map(|s| CleanSettings { tone: c.tone, even: c.even, ..s }); // the tone is a choice of its own
+            let sets = [sets[0], sets[1], sets[2], CleanSettings::OFF]; // but "All off" means all
             if let Some(i) = segments(ui, &[(ph::LEAF, "Natural", c == sets[0]), (ph::SPARKLE, "Clean", c == sets[1]), (ph::FAN, "Noisy room", c == sets[2]), (ph::PROHIBIT, "All off", c == sets[3])]) { c = sets[i]; }
         });
         ui.add_space(6.);
@@ -39,13 +52,39 @@ impl App {
             let (w, side) = (ui.available_width(), 300.);
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.;
-                ui.allocate_ui_with_layout(vec2(w - side - 16., 0.), Layout::top_down(Align::Min), |ui| panel(ui, |ui| if self.effects { self.effects(ui) } else {
-                    for (i, v) in [&mut c.noise, &mut c.breath, &mut c.rumble, &mut c.echo, &mut c.even].into_iter().enumerate() { if i > 0 { ui.add_space(9.); } self.filter(ui, i, v); }
+                ui.allocate_ui_with_layout(vec2(w - side - 16., 0.), Layout::top_down(Align::Min), |ui| panel(ui, |ui| match self.tab { Tab::Effects => self.effects(ui), Tab::Tone => self.tone(ui, &mut c), Tab::Filters =>
+                    for (i, v) in [&mut c.noise, &mut c.breath, &mut c.rumble, &mut c.echo].into_iter().enumerate() { if i > 0 { ui.add_space(9.); } self.filter(ui, i, v); }
                 }));
                 ui.allocate_ui_with_layout(vec2(side, 0.), Layout::top_down(Align::Min), |ui| panel(ui, |ui| self.preview(ui)));
             });
             if c != before { self.graph.clean = c; self.changed(); }
         });
+    }
+    fn tone(&mut self, ui: &mut egui::Ui, c: &mut CleanSettings) {
+        let now = STYLES.iter().find(|s| s.3 == c.tone && s.4 == c.even).map(|s| s.1);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.;
+            let w = (ui.available_width() - 32.) / 5.;
+            for (icon, name, about, tone, even) in STYLES { if style(ui, w, icon, name, now == Some(name)).on_hover_text(about).clicked() { (c.tone, c.even) = (tone, even); } }
+        });
+        ui.label(dim(STYLES.iter().find(|s| Some(s.1) == now).map_or("Your own mix", |s| s.2)));
+        ui.add_space(6.);
+        for ((name, about), v) in TONES.into_iter().zip(&mut c.tone) {
+            ui.horizontal(|ui| {
+                ui.label(bold(name, 14.5));
+                ui.label(dim(about));
+            });
+            ui.horizontal(|ui| {
+                let width = ui.available_width() - 64.;
+                let mut k = (*v + 12.) / 24.;
+                if slide_from(ui, &mut k, 1., width, 0.5).on_hover_text("Double-click for the middle").double_clicked() { k = 0.5; }
+                *v = (k * 48.).round() / 2. - 12.;
+                ui.label(dim(if *v == 0. { "0 dB".into() } else { format!("{v:+.1} dB") }));
+            });
+            ui.add_space(3.);
+        }
+        ui.add_space(6.);
+        self.filter(ui, 4, &mut c.even);
     }
     fn effects(&mut self, ui: &mut egui::Ui) {
         ui.label(bold("Change your voice", 16.));
@@ -120,4 +159,15 @@ impl App {
         else if sent { ui.label(dim("Friends hear this voice now. Listening live or recording here stops that until you finish.")); }
         ui.label(dim("Loud breath? Put the mic a little to the side of your mouth."));
     }
+}
+
+fn style(ui: &mut egui::Ui, w: f32, icon: &str, name: &str, on: bool) -> Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(w, 72.), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, name));
+    ui.painter().rect_filled(r, 14., if on { ACCENT } else if resp.hovered() { RAISED } else { FIELD });
+    focus_ring(ui, &resp, r);
+    let c = if on { BG } else { TEXT };
+    ui.painter().text(r.center() - vec2(0., 11.), Align2::CENTER_CENTER, icon, FontId::proportional(23.), c);
+    ui.painter().text(r.center() + vec2(0., 17.), Align2::CENTER_CENTER, name, if on { bold_font(13.) } else { FontId::proportional(13.) }, c);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

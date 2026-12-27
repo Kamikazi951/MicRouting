@@ -9,7 +9,7 @@ pub const FRAME: usize = 480;
 pub const RATE: f32 = 48000.;
 const CEILING: f32 = 0.891; // -1 dBFS
 
-/// Every control is 0 (off) to 1 (strongest).
+/// Every control is 0 (off) to 1 (strongest), except `tone`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CleanSettings {
@@ -17,13 +17,16 @@ pub struct CleanSettings {
     pub breath: f32,
     pub rumble: f32,
     pub echo: f32,
+    /// Lifts a quiet voice and holds back a loud one.
     pub even: f32,
+    /// Decibels for bass, body, clarity and air.
+    pub tone: [f32; 4],
 }
 impl CleanSettings {
-    pub const OFF: Self = Self { noise: 0., breath: 0., rumble: 0., echo: 0., even: 0. };
-    pub const NATURAL: Self = Self { noise: 0.9, breath: 0.3, rumble: 0.4, echo: 0., even: 0. };
-    pub const CLEAN: Self = Self { noise: 1., breath: 0.7, rumble: 0.6, echo: 0.3, even: 0. };
-    pub const NOISY_ROOM: Self = Self { noise: 1., breath: 1., rumble: 0.8, echo: 0.6, even: 0.3 };
+    pub const OFF: Self = Self { noise: 0., breath: 0., rumble: 0., echo: 0., even: 0., tone: [0.; 4] };
+    pub const NATURAL: Self = Self { noise: 0.9, breath: 0.3, rumble: 0.4, ..Self::OFF };
+    pub const CLEAN: Self = Self { noise: 1., breath: 0.7, rumble: 0.6, echo: 0.3, ..Self::OFF };
+    pub const NOISY_ROOM: Self = Self { noise: 1., breath: 1., rumble: 0.8, echo: 0.6, ..Self::OFF };
 }
 impl Default for CleanSettings {
     fn default() -> Self { Self::CLEAN }
@@ -33,11 +36,23 @@ fn db(v: f32) -> f32 { 10f32.powf(v / 20.) }
 /// Per-sample smoothing factor for a time constant in milliseconds.
 fn smooth(ms: f32) -> f32 { (-1000. / (ms * RATE)).exp() }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Biquad { b: [f32; 3], a: [f32; 2], z: [f32; 2] }
 impl Biquad {
     pub fn high_pass(&mut self, hz: f32, q: f32) { self.pass(hz, q, 1.) }
     pub fn low_pass(&mut self, hz: f32, q: f32) { self.pass(hz, q, -1.) }
+    /// Lifts or lowers one part of the sound by `gain` dB. `side`: -1 everything below `hz`, 0 around it, 1 everything above.
+    fn tone(&mut self, hz: f32, gain: f32, side: i32) {
+        let a = 10f32.powf(gain / 40.);
+        let (s, c) = (std::f32::consts::TAU * hz / RATE).sin_cos();
+        let al = s / 2. * if side == 0 { 1. / 0.9 } else { std::f32::consts::SQRT_2 };
+        let (b, d) = if side == 0 { ([1. + al * a, -2. * c, 1. - al * a], [1. + al / a, -2. * c, 1. - al / a]) } else {
+            let (c, k, r) = (c * -side as f32, side as f32, 2. * a.sqrt() * al); // the high shelf is the low one mirrored
+            ([a * (a + 1. - (a - 1.) * c + r), -2. * k * a * (a - 1. - (a + 1.) * c), a * (a + 1. - (a - 1.) * c - r)], [a + 1. + (a - 1.) * c + r, 2. * k * (a - 1. + (a + 1.) * c), a + 1. + (a - 1.) * c - r])
+        };
+        self.b = b.map(|v| v / d[0]);
+        self.a = [d[1] / d[0], d[2] / d[0]];
+    }
     fn pass(&mut self, hz: f32, q: f32, side: f32) {
         let w = std::f32::consts::TAU * hz / RATE;
         let (s, c) = w.sin_cos();
@@ -117,6 +132,36 @@ impl Dereverb {
 
 fn listen(ear: &mut DenoiseState<'static>, x: &[f32; FRAME]) -> f32 { ear.process_frame(&mut [0.; FRAME], &x.map(|v| v * 32768.)) }
 
+/// Where each tone control works, and on which side of that.
+const TONES: [(f32, i32); 4] = [(150., -1), (350., 0), (3200., 0), (8000., 1)];
+
+/// Like a sound engineer's hand on the fader: slow, and only while somebody talks, so pauses never get loud.
+struct Level { heard: f32, gain: f32, env: f32, amount: f32 }
+impl Level {
+    const TARGET: f32 = -20.;
+    fn new() -> Self { Self { heard: Self::TARGET, gain: 0., env: 0., amount: 0. } }
+    fn run(&mut self, x: &mut [f32; FRAME], amount: f32, talking: bool) {
+        let now = 10. * (x.iter().map(|v| v * v).sum::<f32>() / FRAME as f32 + 1e-10).log10();
+        // Quieter parts of a word say little about how loud the person is.
+        if talking && now > self.heard - 15. { self.heard += (now - self.heard) * if now > self.heard { 0.08 } else { 0.02 }; }
+        else if talking { self.heard -= 0.05; } // 5 dB a second, for someone who moves away
+        let to = if amount > 0. { (Self::TARGET - self.heard).clamp(-12., 24.) * amount } else { 0. };
+        let step = if to < self.gain || amount == 0. { 0.3 } else if talking { 0.12 } else { 0. };
+        let (from, till) = (self.gain, self.gain + (to - self.gain).clamp(-step, step));
+        self.gain = till;
+        let (att, rel) = (smooth(3.), smooth(120.));
+        let was = std::mem::replace(&mut self.amount, amount);
+        for (i, v) in x.iter_mut().enumerate() {
+            let t = i as f32 / FRAME as f32;
+            *v *= db(from + (till - from) * t);
+            let a = v.abs();
+            self.env = a + (self.env - a) * if a > self.env { att } else { rel };
+            // Then 3 to 1 above -14 dB, so a shout stays bearable.
+            if was + amount > 0. { *v *= db(-0.67 * (was + (amount - was) * t) * (20. * (self.env + 1e-6).log10() + 14.).max(0.)); }
+        }
+    }
+}
+
 pub struct Cleaner {
     hp: [Biquad; 2], hp_hz: f32,
     // shortcut: takes about a third of a core on processors without AVX2 (before 2013), swap in nnnoiseless there if anyone needs it
@@ -125,7 +170,8 @@ pub struct Cleaner {
     ears: [Box<DenoiseState<'static>>; 2], heard: [f32; 4],
     dereverb: Dereverb,
     gate: f32, hold: u32,
-    env: f32,
+    tone: [Biquad; 4], tone_now: [f32; 4],
+    level: Level,
     /// 0..1, how sure the detector is that this is a voice.
     pub voice: f32,
 }
@@ -133,7 +179,7 @@ impl Cleaner {
     pub fn new() -> Self {
         let mut denoiser = Box::new(Denoiser::new());
         denoiser.set_thresholds(-100., 100., 100.); // never take the shortcuts, they let noise through
-        Self { hp: Default::default(), hp_hz: 0., denoiser, ears: [DenoiseState::new(), DenoiseState::new()], heard: [0.; 4], dereverb: Dereverb::new(), gate: 1., hold: 0, env: 0., voice: 0. }
+        Self { hp: Default::default(), hp_hz: 0., denoiser, ears: [DenoiseState::new(), DenoiseState::new()], heard: [0.; 4], dereverb: Dereverb::new(), gate: 1., hold: 0, tone: std::array::from_fn(|_| Biquad { b: [1., 0., 0.], ..Default::default() }), tone_now: [0.; 4], level: Level::new(), voice: 0. }
     }
     /// Constant 40 ms delay whatever the settings, so moving a slider never jumps.
     pub fn process(&mut self, s: &CleanSettings, x: &mut [f32; FRAME]) {
@@ -156,20 +202,21 @@ impl Cleaner {
         self.dereverb.run(x, s.echo); // 10 ms later, so the gate below opens before the word starts
 
         if self.voice > 0.6 { self.hold = 25 } else { self.hold = self.hold.saturating_sub(1) } // 250 ms
-        let target = if self.hold > 0 { 1. } else { db(-36. * s.breath) };
+        // What the automatic volume lifts while you talk, it must not lift in a pause.
+        let target = if self.hold > 0 { 1. } else { db(-36. * s.breath).min(db(-self.level.gain.max(0.))) };
         let k = smooth(if target > self.gate { 4. } else { 60. });
         for v in x.iter_mut() { self.gate = target + (self.gate - target) * k; *v *= self.gate; }
 
-        if s.even > 0. {
-            let (att, rel) = (smooth(8.), smooth(160.));
-            let slope = 0.7 * s.even;
-            for v in x.iter_mut() {
-                let a = v.abs();
-                self.env = a + (self.env - a) * if a > self.env { att } else { rel };
-                let over = (20. * (self.env + 1e-6).log10() + 30.).max(0.);
-                *v *= db(slope * (12. - over)).min(db(slope * 12.));
-            }
+        for ((f, now), (want, (hz, side))) in self.tone.iter_mut().zip(&mut self.tone_now).zip(s.tone.iter().zip(TONES)) {
+            // Half a decibel a frame, faded from the old filter into the new one, so a slider or a preset never clicks.
+            let to = *now + (want - *now).clamp(-0.5, 0.5);
+            if to != *now {
+                let mut old = f.clone();
+                (*now, _) = (to, f.tone(hz, to, side));
+                for (i, v) in x.iter_mut().enumerate() { let (a, b) = (old.run(*v), f.run(*v)); *v = a + (b - a) * i as f32 / FRAME as f32; }
+            } else if to != 0. { for v in x.iter_mut() { *v = f.run(*v); } } else { f.z = [0.; 2]; }
         }
+        self.level.run(x, s.even, self.voice > 0.6);
     }
 }
 
@@ -225,6 +272,54 @@ mod tests {
         let (low, mid) = (sine(40., 48000), sine(1000., 48000));
         assert!(level(&run(s, &low)[9600..]) < level(&low) - 12.);
         assert!((level(&run(s, &mid)[9600..]) - level(&mid)).abs() < 1.);
+    }
+    #[test]
+    fn each_tone_control_moves_its_own_part() {
+        for (i, hz) in [60., 350., 3200., 15000.].into_iter().enumerate() {
+            let x = sine(hz, 48000);
+            for gain in [-9., 9.] {
+                let mut s = CleanSettings::OFF;
+                s.tone[i] = gain;
+                let got = level(&run(s, &x)[24000..]) - level(&x);
+                assert!((got - gain).abs() < 1., "{hz} Hz: {got} dB, not {gain}");
+                let far = sine(if i < 2 { 15000. } else { 60. }, 48000);
+                assert!((level(&run(s, &far)[24000..]) - level(&far)).abs() < 0.5);
+            }
+        }
+    }
+    #[test]
+    fn changing_the_tone_or_the_volume_never_clicks() {
+        let x: Vec<f32> = sine(100., 48000).iter().map(|v| v * 3.).collect();
+        let mut c = Cleaner::new();
+        let on = CleanSettings { tone: [6., -2.5, 4., 3.], even: 0.9, ..CleanSettings::OFF };
+        let y: Vec<f32> = x.chunks_exact(FRAME).enumerate().flat_map(|(i, f)| { let mut f: [f32; FRAME] = f.try_into().unwrap(); c.process(if i / 25 % 2 == 1 { &on } else { &CleanSettings::OFF }, &mut f); f }).collect();
+        // How sharply the wave bends; a click is a corner.
+        let bend = y[9600..].windows(3).map(|w| (w[0] - 2. * w[1] + w[2]).abs()).fold(0., f32::max);
+        assert!(bend < 0.002, "{bend}");
+    }
+    #[test]
+    fn a_pause_after_a_quiet_voice_is_not_lifted() {
+        let mut c = Cleaner::new();
+        c.level.gain = 20.;
+        let s = CleanSettings { even: 1., ..CleanSettings::OFF };
+        let x: Vec<f32> = noise(48000).iter().map(|v| v * 0.002).collect();
+        let y: Vec<f32> = x.chunks_exact(FRAME).flat_map(|f| { let mut f: [f32; FRAME] = f.try_into().unwrap(); c.process(&s, &mut f); f }).collect();
+        assert!(level(&y[24000..]) < level(&x) + 1.);
+    }
+    #[test]
+    fn a_quiet_voice_comes_up_a_loud_one_down_and_a_pause_stays_quiet() {
+        let go = |amp: f32, amount: f32| {
+            let mut l = Level::new();
+            let mut last = 0.;
+            for (i, c) in sine(300., 48000 * 6).chunks_exact(FRAME).enumerate() { let mut f: [f32; FRAME] = std::array::from_fn(|k| c[k] * amp * 5.); l.run(&mut f, amount, true); if i > 500 { last = level(&f); } }
+            let after = l.gain;
+            for _ in 0..500 { l.run(&mut [0.001; FRAME], amount, false); }
+            assert!(l.gain <= after, "a pause must not get louder");
+            last
+        };
+        let (quiet, loud) = (go(0.02, 1.), go(0.5, 1.));
+        assert!((quiet + 20.).abs() < 2. && (loud + 20.).abs() < 3., "{quiet} {loud}");
+        assert!((go(0.02, 0.) - level(&sine(300., 48000)) + 20.).abs() < 0.2, "off changes nothing");
     }
     #[test]
     fn steady_noise_drops() {

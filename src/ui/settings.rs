@@ -107,6 +107,22 @@ impl App {
             });
             ui.add_space(6.);
             panel(ui, |ui| {
+                ui.label(bold("Updates", 16.));
+                ui.horizontal(|ui| {
+                    if toggle(ui, &mut self.graph.updates, "Look for new versions").changed() { self.changed(); }
+                    ui.label("Look for new versions");
+                });
+                ui.horizontal(|ui| {
+                    let s = update::state();
+                    if matches!(s, update::State::Unknown | update::State::Offline | update::State::Latest) && ui.button(format!("{}  Check now", ph::ARROWS_CLOCKWISE)).clicked() { update::look(); }
+                    self.update_button(ui);
+                    let text = match s { update::State::Looking => " Looking...", update::State::Offline => " GitHub did not answer.", update::State::Latest => " You have the newest version.", _ => "" };
+                    ui.label(dim(format!("You have {}.{text}", update::NOW)));
+                });
+                ui.label(dim("Asks GitHub for the newest version number at the start and then once a day, and sends nothing about you. Nothing is installed until you click Update."));
+            });
+            ui.add_space(6.);
+            panel(ui, |ui| {
                 ui.label(bold("Names", 16.));
                 ui.label(dim("Leave a name empty to use the one from Windows. Names you type here show only in MicRouting. To rename an app or your mic, double-click its name in Routing."));
                 let mut names = self.graph.output_names.clone();

@@ -13,14 +13,16 @@ const PRESETS: usize = 100;
 const OPEN: usize = 1;
 const QUIT: usize = 2;
 #[derive(Clone, Copy, PartialEq)]
-pub enum Choice { StopRecording = 3, StopSounds, NormalVoice, Mute, Record, Preset, Voice, Sound, MuteOn, MuteOff }
-const CHOICES: [Choice; 10] = [Choice::StopRecording, Choice::StopSounds, Choice::NormalVoice, Choice::Mute, Choice::Record, Choice::Preset, Choice::Voice, Choice::Sound, Choice::MuteOn, Choice::MuteOff];
+pub enum Choice { StopRecording = 3, StopSounds, NormalVoice, Mute, Record, Preset, Voice, Sound, MuteOn, MuteOff, Update }
+const CHOICES: [Choice; 11] = [Choice::StopRecording, Choice::StopSounds, Choice::NormalVoice, Choice::Mute, Choice::Record, Choice::Preset, Choice::Voice, Choice::Sound, Choice::MuteOn, Choice::MuteOff, Choice::Update];
 /// What the icon shows, and which menu lines make sense now.
 #[derive(Clone, Default, PartialEq)]
 pub struct State { pub tip: String, pub recording: bool, pub sounds: bool, pub effect: Effect, pub muted: Option<bool>,
     /// A voice program listens to the real mic, which our mute cannot reach.
-    pub real_mic: bool, pub presets: Vec<String>, pub preset: String }
-static STATE: Mutex<State> = Mutex::new(State { tip: String::new(), recording: false, sounds: false, effect: Effect::Normal, muted: None, real_mic: false, presets: vec![], preset: String::new() });
+    pub real_mic: bool, pub presets: Vec<String>, pub preset: String,
+    /// A newer version that can be installed now.
+    pub update: Option<String> }
+static STATE: Mutex<State> = Mutex::new(State { tip: String::new(), recording: false, sounds: false, effect: Effect::Normal, muted: None, real_mic: false, presets: vec![], preset: String::new(), update: None });
 /// A command also carries its ticket and when it was sent: too old, and nobody waits for it any more.
 static CHOSEN: Mutex<Vec<(Choice, usize, Option<(usize, u32)>)>> = Mutex::new(vec![]);
 /// The last tickets and how they ended: 0 done, or a `No`.
@@ -190,6 +192,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                 let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
                 for (i, n) in s.presets.iter().enumerate() { let t: Vec<u16> = format!("Preset: {n}\0").encode_utf16().collect(); let _ = AppendMenuW(m, if *n == s.preset { MF_STRING | MF_CHECKED } else { MF_STRING }, PRESETS + i, PCWSTR(t.as_ptr())); }
                 if !s.presets.is_empty() { let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()); }
+                if let Some(v) = &s.update { let _ = AppendMenuW(m, MF_STRING, Choice::Update as usize, &windows::core::HSTRING::from(format!("Update to {v} (your mic stops for a moment)"))); }
                 let _ = AppendMenuW(m, MF_STRING, OPEN, w!("Open MicRouting"));
                 let _ = AppendMenuW(m, MF_STRING, QUIT, w!("Quit (your virtual mic goes silent)"));
                 let mut p = POINT::default();

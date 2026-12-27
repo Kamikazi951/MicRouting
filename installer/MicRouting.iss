@@ -49,8 +49,13 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\MicRouting.exe"; Description: "Open MicRouting"; Flags: nowait postinstall skipifsilent
+; The program updates itself with /SILENT /RELAUNCH=--open (or --hidden) and expects to be opened again.
+Filename: "{app}\MicRouting.exe"; Parameters: "{param:RELAUNCH|}"; Flags: nowait; Check: Relaunch
 
 [Code]
+var
+  Closed, Done: Boolean;
+
 const
   Run = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
@@ -58,6 +63,11 @@ const
 function SwitchedOff(): Boolean;
 begin
   Result := FileExists(ExpandConstant('{localappdata}\Programs\MicRouting\MicRouting.exe')) and not RegValueExists(HKCU, Run, 'MicRouting');
+end;
+
+function Relaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|}') <> '';
 end;
 
 { False when the running copy did not close. }
@@ -74,11 +84,24 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not QuitRunningCopy() then
-    Result := 'MicRouting is still open. Right-click its icon beside the clock, choose Quit, and try again.';
+    Result := 'MicRouting is still open. Right-click its icon beside the clock, choose Quit, and try again.'
+  else
+    Closed := True;
+end;
+
+{ An update that fails half way must not leave the user without a mic. }
+procedure DeinitializeSetup();
+var
+  Code: Integer;
+begin
+  if Closed and not Done and Relaunch() then
+    Exec(ExpandConstant('{app}\MicRouting.exe'), ExpandConstant('{param:RELAUNCH|}'), '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssPostInstall then
+    Done := True;
   if (CurStep = ssPostInstall) and not WizardIsTaskSelected('startup or startagain') then
     RegDeleteValue(HKCU, Run, 'MicRouting');
 end;

@@ -12,18 +12,22 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 - **Routing.** Drag a wire from your mic or any app to the virtual mic. Click a wire to switch it off. Arrows move only when sound really passes.
 - **Presets.** Save your wires, volumes and voice as a button with an icon, then switch with one click. Your mic keeps running while you switch.
 - **Voice filters.** [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) removes keyboard, fan and the sound of touching the mic, also while you talk. More filters for breath, rumble and room echo. Everything runs on your PC.
+- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity and air. **Auto volume** lifts a quiet voice and holds back a loud one.
 - **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
 - **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
 - **Stream Deck and OpenDeck.** One command per button: mute, preset, voice, sound, record. No plugin, nothing extra running.
 - **Recorder.** Record your friends, your mic or a single app. Choose the folder and the quality.
 - **Hear yourself** live, or record five seconds and compare before and after. Only you hear it.
+- **Updates with one click.** When it starts and then once a day, it asks GitHub for a newer version and shows an **Update** button. The download is checked, installed, and MicRouting opens again.
 - **Stays out of the way.** Close the window and it keeps working beside the clock. It can start with Windows.
 
-| Filters | Effects |
+| Filters | Tone |
 |---|---|
-| ![Voice filters](docs/screens/2-clean-voice.png) | ![Voice effects](docs/screens/5-effects.png) |
-| **Soundboard** | **Recorder** |
-| ![Soundboard](docs/screens/6-soundboard.png) | ![Recorder](docs/screens/3-recorder.png) |
+| ![Voice filters](docs/screens/2-clean-voice.png) | ![Tone, with a radio host voice](docs/screens/7-tone.png) |
+| **Effects** | **Soundboard** |
+| ![Voice effects](docs/screens/5-effects.png) | ![Soundboard](docs/screens/6-soundboard.png) |
+| **Recorder** | **Settings** |
+| ![Recorder](docs/screens/3-recorder.png) | ![Settings](docs/screens/4-settings.png) |
 
 The pictures use a test signal and sample names.
 
@@ -104,7 +108,7 @@ Works on 64-bit Windows 11. Windows 10 (2004 or newer) should work but has not b
 
 ## Privacy
 
-- No account, no ads, no tracking, and no internet connection: MicRouting never goes online. The buttons that open a web page use your browser.
+- No account, no ads, no tracking. MicRouting goes online for one thing: when it starts and then once a day (every hour while GitHub does not answer) it asks for the newest version number, and it downloads an update when you click **Update**. GitHub sees your IP address, as with any web page. You can switch this off in **Settings**. The buttons that open a web page use your browser.
 - Your voice stays in memory. It is written to disk only when you press **Record**.
 - Tell people before you record them. In many places the law asks for it.
 
@@ -124,7 +128,7 @@ cargo test
 cargo build --release
 ```
 
-The installer is made by [GitHub Actions](.github/workflows/release.yml) from a version tag, on a clean machine: change `version` in `Cargo.toml`, then push a tag such as `v0.2.0`.
+The installer is made by [GitHub Actions](.github/workflows/release.yml) from a version tag, on a clean machine: change `version` in `Cargo.toml`, then push a tag such as `v0.3.0`.
 
 | File | Job |
 |---|---|
@@ -133,6 +137,7 @@ The installer is made by [GitHub Actions](.github/workflows/release.yml) from a 
 | `src/queue.rs` | Keeps devices with different clocks in step |
 | `src/soundboard.rs`, `src/recorder.rs` | Sound files in, recordings out |
 | `src/apps.rs` | Finds the programs that make sound |
+| `src/update.rs` | Finds and installs a newer version |
 | `src/command.rs` | The commands for Stream Deck and OpenDeck |
 | `src/tray.rs`, `src/default_mic.rs` | The icon beside the clock, starting with Windows, the default mic |
 | `src/ui.rs`, `src/ui/` | The window |
