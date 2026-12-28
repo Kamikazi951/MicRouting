@@ -1,11 +1,13 @@
 //! The audio side: one capture thread per stream, one mixer clocked by the virtual cable.
-use crate::{apps, default_mic, dsp::{CleanSettings, Cleaner, FRAME, Limiter}, fx::{Effect, Fx}, graph::{Graph, Kind, OUTPUTS, Output, Quality, is_voice_app, same_app}, queue::{Reader, push, queue}, recorder::Recording, soundboard::{self, Sound}};
+use crate::{apps, default_mic, dsp::{CleanSettings, Cleaner, FRAME, Limiter}, fx::{Effect, Fx}, graph::{Graph, Kind, OUTPUTS, Output, Quality, is_voice_app, same_app}, queue::{Reader, push, queue}, recorder::{self, Recording}, soundboard::{self, Sound}};
 use rtrb::{Consumer, Producer};
 use std::{collections::VecDeque, error::Error, path::{Path, PathBuf}, sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering::Relaxed}, mpsc}, thread, time::{Duration, Instant}};
 use wasapi::*;
 
 pub const CABLE: &str = "VB-Audio Virtual Cable";
 const PREVIEW: usize = 48000 * 5;
+/// Thirty seconds of stereo.
+const LAST: usize = 48000 * 2 * 30;
 /// Streams open one at a time. Opening many at once came right before the Windows audio engine hung on a test PC.
 static OPENING: Mutex<()> = Mutex::new(());
 /// The program is ending. Leaving in the middle of opening a slow headset is the likely cause of a second hang.
@@ -50,6 +52,7 @@ pub struct Slot { id: u32, gains: [F32; 3], pub peak: F32, pub live: AtomicBool,
     pub guessed: AtomicBool,
     /// Name of a program this one opened, whose sound cannot be separated from it.
     pub paused: Mutex<Option<String>>,
+    duck: AtomicBool,
     stop: AtomicBool }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -73,6 +76,10 @@ pub struct Shared {
     /// The notes that play now and how far they are; none when no thread is busy with them.
     beep: Mutex<Option<([f32; 2], usize)>>,
     voice_set: Mutex<(CleanSettings, Effect)>,
+    /// Friends hear the mic now, so music makes room for it.
+    mic_out: AtomicBool,
+    /// What went to the recorder last; none when the user does not want it kept.
+    last: Mutex<Option<VecDeque<i16>>>,
     preview: AtomicU8, preview_audio: Mutex<Vec<f32>>, pub preview_before: AtomicBool, preview_at: AtomicU32, preview_run: AtomicU32, pub preview_failed: AtomicBool,
     hp_on: AtomicBool, hp_device: Mutex<String>,
     /// What Windows calls the default mic and output now; a stream on "default" reopens when it changes.
@@ -84,7 +91,7 @@ pub struct Engine { pub shared: Arc<Shared>, pub apps: apps::Shared, slots: Vec<
     /// The user hears their own cleaned mic, whatever the wires say. Never saved.
     pub listen: bool,
     /// The user is trying out their voice, so it goes to nobody else.
-    pub testing: bool }
+    pub testing: bool, keeping: bool }
 impl Engine {
     pub fn start() -> Self {
         let (tx, rx) = mpsc::channel();
@@ -103,7 +110,7 @@ impl Engine {
                 thread::sleep(Duration::from_secs(1));
             }
         });
-        Self { shared, apps: apps::watch(), slots: vec![], tx, recording: None, sounds: vec![], listen: false, testing: false }
+        Self { shared, apps: apps::watch(), slots: vec![], tx, recording: None, sounds: vec![], listen: false, testing: false, keeping: false }
     }
     /// Makes the engine match the graph. Cheap; call after every change.
     pub fn sync(&mut self, g: &Graph) {
@@ -123,10 +130,13 @@ impl Engine {
         }
         for (kind, slot) in &self.slots {
             for (i, o) in OUTPUTS.iter().enumerate() { slot.gains[i].set(g.gain(slot.id, *o)); }
+            slot.duck.store(g.source(slot.id).is_some_and(|s| s.duck), Relaxed);
             if self.listen && matches!(kind, Kind::Mic { .. }) { slot.gains[1].set(1.); }
             if self.testing && matches!(kind, Kind::Mic { .. }) { slot.gains[0].set(0.); }
         }
         *self.shared.voice_set.lock().unwrap() = (g.clean, g.effect);
+        self.shared.mic_out.store(!self.testing && g.mic().is_some_and(|m| g.gain(m.id, Output::Discord) > 0.), Relaxed);
+        if self.keeping != g.keep_last { self.keeping = g.keep_last; self.swap_last(g.keep_last.then(|| VecDeque::with_capacity(LAST))); }
         *self.shared.hp_device.lock().unwrap() = g.headphones.clone();
         self.shared.hp_on.store(self.listen || g.sources.iter().any(|s| g.gain(s.id, Output::Headphones) > 0.), Relaxed);
     }
@@ -158,6 +168,17 @@ impl Engine {
     }
     pub fn recording(&self) -> Option<&Recording> { self.recording.as_ref() }
     pub fn stop_recording(&mut self) -> Option<PathBuf> { let _ = self.tx.send(Msg::Record(None)); self.recording.take()?.finish() }
+
+    /// The mixer waits for nobody, so everything slow happens outside the lock.
+    fn swap_last(&self, new: Option<VecDeque<i16>>) -> Option<VecDeque<i16>> { std::mem::replace(&mut *self.shared.last.lock().unwrap(), new) }
+    /// Writes what was kept to a file and starts again from nothing. Gives how many seconds there were.
+    pub fn save_last(&self, folder: &Path, stamp: &str) -> Result<usize, String> {
+        let x = self.swap_last(Some(VecDeque::with_capacity(LAST))).unwrap_or_default();
+        if x.iter().all(|v| *v == 0) { return Err("No sound reached the recorder.".into()); }
+        let r = recorder::save_clip(folder, stamp, &x).map(|_| (x.len() + 48000) / 96000);
+        if r.is_err() { self.swap_last(Some(x)); } // try again after making room on the disk
+        r
+    }
 
     /// Makes the virtual mic the Windows default, or gives that back to a real mic (`mic` empty: the first one).
     pub fn set_default_mic(&self, on: bool, mic: String) -> thread::JoinHandle<()> {
@@ -445,9 +466,20 @@ impl Feed {
     fn over(&self) -> bool { match self { Feed::Live(r) => r.closed(), Feed::Sound(c, ..) => c.is_abandoned() && c.slots() < 2 } }
     fn stopped(&self) -> bool { matches!(self, Feed::Sound(_, s, _) if s.stop.load(Relaxed)) }
 }
+/// Steps back 12 dB while the user talks, waits through the gaps between words, and comes back softly.
+struct Duck { gain: f32, hold: f32 }
+impl Duck {
+    fn run(&mut self, talking: bool, secs: f32) -> f32 {
+        self.hold = if talking { 0.7 } else { (self.hold - secs).max(0.) };
+        let (to, time) = if self.hold > 0. { (0.25, 0.06) } else { (1., 0.4) };
+        self.gain += (to - self.gain) * (1. - (-secs / time).exp());
+        self.gain
+    }
+}
 struct Strip { slot: Arc<Slot>, feed: Feed, gain: [f32; 3] }
-struct Mix { rx: mpsc::Receiver<Msg>, strips: Vec<Strip>, hp: Option<Producer<f32>>, rec: Option<Producer<f32>>, limit: [Limiter; 3], one: Vec<f32>, bus: [Vec<f32>; 3] }
+struct Mix { rx: mpsc::Receiver<Msg>, strips: Vec<Strip>, hp: Option<Producer<f32>>, rec: Option<Producer<f32>>, limit: [Limiter; 3], duck: Duck, one: Vec<f32>, bus: [Vec<f32>; 3] }
 impl Mix {
+    fn new(rx: mpsc::Receiver<Msg>) -> Self { Self { rx, strips: vec![], hp: None, rec: None, limit: std::array::from_fn(|_| Limiter::new()), duck: Duck { gain: 1., hold: 0. }, one: vec![], bus: Default::default() } }
     /// Mixes `frames` stereo frames into `bus`; bus 0 is what Discord hears.
     fn block(&mut self, sh: &Shared, frames: usize) {
         while let Ok(m) = self.rx.try_recv() {
@@ -465,12 +497,13 @@ impl Mix {
         let n = frames * 2;
         self.one.resize(n, 0.);
         for b in &mut self.bus { b.clear(); b.resize(n, 0.); }
+        let low = self.duck.run(sh.voice.get() > 0.6 && sh.mic_out.load(Relaxed), frames as f32 / 48000.);
         for s in &mut self.strips {
             s.feed.pull(&mut self.one);
             let stopped = s.feed.stopped();
             hold(&s.slot.peak, peak(&self.one));
             for (i, bus) in self.bus.iter_mut().enumerate() {
-                let (from, to) = (s.gain[i], if stopped { 0. } else { s.slot.gains[i].get() });
+                let (from, to) = (s.gain[i], if stopped { 0. } else { s.slot.gains[i].get() * if i == 0 && s.slot.duck.load(Relaxed) { low } else { 1. } });
                 s.gain[i] = to;
                 if from == 0. && to == 0. { continue; }
                 let step = (to - from) / frames as f32; // fade over the block, so switching never clicks
@@ -481,11 +514,15 @@ impl Mix {
         for (i, b) in self.bus.iter_mut().enumerate() { self.limit[i].process(b); hold(&sh.out_peak[i], peak(b)); }
         if let Some(p) = &mut self.hp { push(p, &self.bus[1]); }
         if let Some(p) = &mut self.rec { push(p, &self.bus[2]); }
+        if let Ok(mut l) = sh.last.try_lock() && let Some(l) = l.as_mut() {
+            l.drain(..(l.len() + n).saturating_sub(LAST));
+            l.extend(self.bus[2].iter().map(|v| (v * 32767.) as i16));
+        }
     }
 }
 fn mixer(sh: &Shared, rx: mpsc::Receiver<Msg>) {
     real_time();
-    let mut m = Mix { rx, strips: vec![], hp: None, rec: None, limit: std::array::from_fn(|_| Limiter::new()), one: vec![], bus: Default::default() };
+    let mut m = Mix::new(rx);
     let (clock, mut done) = (Instant::now(), 0);
     loop {
         let _ = to_cable(sh, &mut m);
@@ -586,7 +623,7 @@ mod tests {
     #[test]
     fn a_stopped_sound_fades_out_and_leaves() {
         let (tx, rx) = mpsc::channel();
-        let mut m = Mix { rx, strips: vec![], hp: None, rec: None, limit: std::array::from_fn(|_| Limiter::new()), one: vec![], bus: Default::default() };
+        let mut m = Mix::new(rx);
         let (sh, slot, (mut p, c)) = (Shared::default(), Arc::new(Slot::default()), rtrb::RingBuffer::new(96000));
         for _ in 0..90000 { p.push(0.5).unwrap(); }
         slot.gains[0].set(1.);
@@ -599,6 +636,31 @@ mod tests {
         assert!(m.bus[0][0] > 0.49 && m.bus[0][959].abs() < 1e-3 && m.bus[0].windows(4).all(|w| (w[0] - w[2]).abs() < 0.01));
         m.block(&sh, 480);
         assert_eq!((m.strips.len(), Arc::strong_count(&s)), (0, 1));
+    }
+    #[test]
+    fn music_steps_back_while_the_user_talks_and_the_last_seconds_are_kept() {
+        let (tx, rx) = mpsc::channel();
+        let mut m = Mix::new(rx);
+        let (sh, slot, (mut p, c)) = (Shared::default(), Arc::new(Slot::default()), rtrb::RingBuffer::new(48000 * 2 * 40));
+        while p.push(0.5).is_ok() {}
+        for i in [0, 2] { slot.gains[i].set(1.); }
+        slot.duck.store(true, Relaxed);
+        *sh.last.lock().unwrap() = Some(VecDeque::with_capacity(LAST));
+        let s = Arc::new(Sound { path: "x".into(), stop: false.into(), failed: false.into() });
+        tx.send(Msg::Stream(slot, Feed::Sound(c, s, 0))).unwrap();
+        let mut go = |ms: usize| { for _ in 0..ms / 10 { m.block(&sh, 480); } (m.bus[0][959], m.bus[2][959]) };
+        sh.voice.set(1.);
+        assert_eq!(go(500), (0.5, 0.5), "a mic nobody hears lowers nothing");
+        sh.mic_out.store(true, Relaxed);
+        let (friends, file) = go(500);
+        assert!((friends - 0.125).abs() < 0.002 && file == 0.5, "{friends} {file}");
+        sh.voice.set(0.);
+        assert!(go(500).0 < 0.13, "a gap between words");
+        assert!(go(3000).0 > 0.49);
+        go(30_000);
+        let l = sh.last.lock().unwrap();
+        let l = l.as_ref().unwrap();
+        assert!(l.len() == LAST && l.capacity() < LAST * 2 && l.iter().all(|v| *v == 16383));
     }
     /// Run by hand while MicRouting is open: which programs have a microphone running now.
     #[test]

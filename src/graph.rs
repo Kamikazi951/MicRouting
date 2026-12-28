@@ -22,7 +22,9 @@ pub enum Quality { Small, #[default] Standard, High }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Source { pub id: u32, pub kind: Kind, pub name: String, pub on: bool, pub volume: f32,
     /// Where the card was dragged to; none means laid out for the user.
-    #[serde(default)] pub pos: Option<[f32; 2]> }
+    #[serde(default)] pub pos: Option<[f32; 2]>,
+    /// Friends hear it more quietly while the user talks.
+    #[serde(default)] pub duck: bool }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wire { pub from: u32, pub to: Output, pub on: bool }
 /// A key that works everywhere, also inside a game. `does` is what a Stream Deck button would send, such as `--mute`.
@@ -68,11 +70,17 @@ pub struct Graph {
     pub alerts: bool,
     /// The newest version the user was told about, so each one is announced once.
     pub told_update: String,
+    /// Keep the last 30 seconds of the recorder in memory, ready to be saved.
+    pub keep_last: bool,
+    /// Voice apps already added to them, so one the user takes out stays out.
+    pub kept: Vec<String>,
+    /// A new user who has not been through the first check with a virtual mic installed.
+    pub setting_up: bool,
 }
 impl Default for Graph {
     fn default() -> Self {
         Self {
-            sources: vec![Source { id: 1, kind: Kind::Mic { device: String::new() }, name: "Microphone".into(), on: true, volume: 1., pos: None }],
+            sources: vec![Source { id: 1, kind: Kind::Mic { device: String::new() }, name: "Microphone".into(), on: true, volume: 1., pos: None, duck: false }],
             wires: vec![Wire { from: 1, to: Output::Discord, on: true }],
             output_names: Default::default(),
             output_pos: [None; 3],
@@ -90,6 +98,9 @@ impl Default for Graph {
             keys: vec![],
             alerts: true,
             told_update: String::new(),
+            keep_last: false,
+            kept: vec![],
+            setting_up: false,
         }
     }
 }
@@ -121,7 +132,7 @@ impl Graph {
     }
     fn add(&mut self, kind: Kind, name: &str) -> u32 {
         let id = self.sources.iter().map(|s| s.id).max().unwrap_or(0) + 1;
-        self.sources.push(Source { id, kind, name: name.into(), on: true, volume: 1., pos: None });
+        self.sources.push(Source { id, kind, name: name.into(), on: true, volume: 1., pos: None, duck: false });
         id
     }
     /// The soundboard's card, if a folder was chosen.
@@ -185,10 +196,13 @@ impl Graph {
             let id = self.sources.iter().find(|x| same(&x.kind)).map(|x| x.id).unwrap_or_else(|| self.add(s.kind.clone(), &s.name));
             ids.push((s.id, id));
             let Some(x) = self.sources.iter_mut().find(|x| x.id == id) else { continue };
-            x.volume = s.volume;
+            (x.volume, x.duck) = (s.volume, s.duck);
             if !matches!(x.kind, Kind::Mic { .. }) { x.on = s.on; }
         }
+        // While the last 30 seconds are kept, no preset may quietly change whose voice is in them.
+        let kept: Option<Vec<Wire>> = self.keep_last.then(|| self.wires.iter().filter(|w| w.to == Output::Recorder).cloned().collect());
         self.wires = p.wires.iter().filter_map(|w| Some(Wire { from: ids.iter().find(|i| i.0 == w.from)?.1, ..w.clone() })).collect();
+        if let Some(kept) = kept { self.wires.retain(|w| w.to != Output::Recorder); self.wires.extend(kept); }
         (self.clean, self.effect, self.preset) = (p.clean, p.effect, p.name.clone());
         *self = std::mem::take(self).tidy(); // a hand-edited preset follows the same rules
     }
@@ -242,7 +256,7 @@ mod tests {
         let mut g = Graph::default();
         let (c, p) = (g.add_app(r"C:\x\chrome.exe", "Chrome"), g.add_app(r"C:\x\player.exe", "Player"));
         g.connect(c, Output::Discord).unwrap();
-        g.sources[1].volume = 0.4;
+        (g.sources[1].volume, g.sources[1].duck) = (0.4, true);
         g.save_preset("Music");
         assert!(g.follows(&g.presets[0].clone()));
         // Another setup: Chrome is removed, the player and a new app reach friends, the mic is muted.
@@ -259,11 +273,23 @@ mod tests {
         assert!(g.follows(&music) && g.preset == "Music" && g.effect == Effect::Normal);
         let c = g.sources.iter().find(|s| s.name == "Chrome").unwrap().id;
         assert_eq!([c, p, n].map(|i| g.gain(i, Output::Discord)), [0.4, 0., 0.]);
-        assert!(!g.sources[0].on, "a muted mic stays muted");
+        assert!(g.source(c).unwrap().duck && !g.sources[0].on, "a muted mic stays muted");
         g.apply(&g.presets[1].clone());
         assert_eq!(([c, p, n].map(|i| g.gain(i, Output::Discord)), g.effect), ([0., 1., 1.], Effect::Robot));
         g.save_preset("Fun");
         assert_eq!(g.presets.len(), 2);
+        for id in [p, n] { g.connect(id, Output::Recorder).unwrap(); }
+        g.wires.last_mut().unwrap().on = false; // the user said no to this one
+        g.keep_last = true;
+        for with_mic in [false, true] {
+            let mut to = music.clone();
+            if with_mic { to.wires.push(Wire { from: 1, to: Output::Recorder, on: true }); }
+            g.apply(&to);
+            assert!(g.follows(&to) && [1, p, n].map(|i| g.gain(i, Output::Recorder)) == [0., 1., 0.] && g.wires.iter().any(|w| w.from == n && w.to == Output::Recorder), "what is kept stays the user's choice");
+        }
+        g.keep_last = false;
+        g.apply(&music);
+        assert_eq!(g.gain(p, Output::Recorder), 0.);
     }
     #[test]
     fn a_preset_cannot_bring_back_an_unsafe_wire() {

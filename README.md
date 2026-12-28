@@ -12,11 +12,14 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 - **Routing.** Drag a wire from your mic or any app to the virtual mic. Click a wire to switch it off. Arrows move only when sound really passes.
 - **Presets.** Save your wires, volumes and voice as a button with an icon, then switch with one click. Your mic keeps running while you switch.
 - **Voice filters.** [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) removes keyboard, fan and the sound of touching the mic, also while you talk. More filters for breath, rumble and room echo. Everything runs on your PC.
-- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity, air and warmth. A drawing shows what each choice does. **Auto volume** works like an auto limiter that also goes up: it raises you when you are quiet, holds you back when you shout, and shows by how much.
+- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity, air and warmth. A drawing shows what each choice does. **Auto volume** works like an auto limiter that also goes up: it raises you when you are quiet, holds you back when you shout, and shows by how much. In a test, a sudden scream 20 dB louder than normal talk came out only 4 dB louder.
 - **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
 - **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
 - **Hotkeys.** One key to mute, record, switch a preset, change your voice or play a sound. They work while another program is in front, also in most games.
 - **Tells you when you talk while muted**, with a soft beep only you hear.
+- **Save the last 30 seconds.** Something funny just happened? Press a key and it becomes a file. Off until you switch it on in **Recorder**.
+- **Music makes room for your voice.** Choose *Lower it while I talk* in the menu of an app or the soundboard, and friends hear it more quietly while you speak.
+- **A first check** with four lines that turn green: the virtual mic, your voice, your PC's sound, and Discord.
 - **Before and after video.** One click makes a 10-second video of your voice without and with MicRouting, ready to post.
 - **Stream Deck and OpenDeck.** One small plugin for both, with buttons that show when you are muted. [How to add it](#buttons-on-a-stream-deck-or-opendeck)
 - **OBS.** Nothing to install. [How to set it up](#streaming-with-obs)
@@ -91,9 +94,9 @@ One plugin works in both programs. It is a separate small file, so MicRouting st
 
 1. Download [`MicRouting.streamDeckPlugin`](https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting.streamDeckPlugin).
 2. **Stream Deck**: open the file. **OpenDeck**: go to *Plugins*, then *Install from file*, and choose it.
-3. Drag a MicRouting button onto a key: *Mute my mic*, *Record*, *Preset*, *Voice effect*, *Play a sound* or *Stop sounds*. For a preset, voice or sound, choose its name below.
+3. Drag a MicRouting button onto a key: *Mute my mic*, *Record*, *Save last 30 s*, *Preset*, *Voice effect*, *Play a sound* or *Stop sounds*. For a preset, voice or sound, choose its name below.
 
-The mute key turns red while you are muted. "Real mic" on it means a voice app still listens to your real mic, where this mute cannot reach. "Off" means MicRouting is not running. The plugin needs MicRouting 0.5.0 or newer on Windows, and has not been tested on a real Stream Deck yet.
+The mute key turns red while you are muted. "Real mic" on it means a voice app still listens to your real mic, where this mute cannot reach. "Off" means MicRouting is not running. The plugin needs MicRouting 0.5.0 or newer on Windows (0.6.0 for *Save last 30 s*), and has not been tested on a real Stream Deck yet.
 
 **Without the plugin**, any program that can run a command works too. **Settings** copies the command for you:
 
@@ -105,6 +108,7 @@ The mute key turns red while you are muted. "Real mic" on it means a voice app s
 | `MicRouting.exe --sound Applause` | Plays a sound from your soundboard |
 | `MicRouting.exe --stop-sounds` | Stops every sound |
 | `MicRouting.exe --record` | Starts or stops the recorder |
+| `MicRouting.exe --save-last` | Saves the last 30 seconds, if you switched that on in Recorder |
 
 MicRouting must be running. The command asks the running copy and ends at once.
 
@@ -123,7 +127,9 @@ The virtual mic is one source in OBS. If you want music on its own track, wire o
 1. **Install [VB-CABLE](https://vb-audio.com/Cable/)**, the free virtual mic by VB-Audio, and restart the PC. MicRouting needs it and does not include it.
 2. Download `MicRouting-Setup` from [Releases](../../releases) and open it. It installs for your user only and never asks for administrator rights.
 3. Windows may say **"Windows protected your PC"**, because the installer has no paid signature yet. If you downloaded it from this page, choose *More info*, then *Run anyway*. You can check the file against `SHA256SUMS.txt` with `Get-FileHash`.
-4. In MicRouting, open **Settings** and switch on **Use it in every program**, or choose the virtual mic as *Input Device* in Discord.
+4. Open MicRouting. The first time, **Get ready** shows what is still missing and helps you fix it. You can open it again with **Check my setup** in **Settings**.
+
+![Get ready: four checks, three green and one still red](docs/screens/9-get-ready.png)
 
 In Discord, set *Noise Suppression* to *None*, or it will cut your music and sounds.
 
@@ -132,7 +138,7 @@ Works on 64-bit Windows 11. Windows 10 (2004 or newer) should work but has not b
 ## Privacy
 
 - No account, no ads, no tracking. MicRouting goes online for one thing: when it starts and then once a day (every hour while GitHub does not answer) it asks for the newest version number, and it downloads an update when you click **Update**. GitHub sees your IP address, as with any web page. You can switch this off in **Settings**. The buttons that open a web page use your browser.
-- Your voice stays in memory. It is written to disk only when you press **Record** or **Save as a video**. The video stays on your PC; MicRouting never uploads it.
+- Your voice stays in memory. It is written to disk only when you press **Record**, **Save the last 30 seconds** or **Save as a video**. If you switch on *Keep the last 30 seconds*, that sound, your friends' voices included, also waits in memory only and is overwritten all the time. The video stays on your PC; MicRouting never uploads it.
 - For hotkeys, Windows tells MicRouting only about the keys you chose. It does not read what you type.
 - Tell people before you record them. In many places the law asks for it.
 

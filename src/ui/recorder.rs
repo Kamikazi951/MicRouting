@@ -14,12 +14,7 @@ impl App {
     /// With nothing chosen, records the whole talk: the voice app that is open and the user's own voice.
     pub(super) fn start_record(&mut self) {
         if update::state() == update::State::Installing { return self.say("MicRouting is updating. Record when it opens again."); }
-        if !self.graph.wires.iter().any(|w| w.to == Output::Recorder && w.on) {
-            let call = self.snap.apps.iter().filter(|a| a.has_audio && is_voice_app(&a.exe)).max_by_key(|a| a.playing).cloned();
-            if call.is_none() && !self.mic_live() { return self.say("Nothing to record yet. Switch on a sound under What to record."); }
-            if let Some(a) = call { let id = self.graph.add_app(&a.exe, &a.name); self.record_source(id, true); }
-            if let Some(m) = self.graph.mic().map(|m| m.id) { self.record_source(m, true); }
-        }
+        if !self.choose_sources() { return; }
         let (inside, silent, _) = self.in_recording();
         if inside.is_empty() && silent.is_empty() { return self.say("What you chose to record is switched off or at 0% in Routing."); }
         self.heard = Instant::now();
@@ -27,6 +22,36 @@ impl App {
             Err(e) => self.say(format!("Could not record: {e}")),
             Ok(()) if !silent.is_empty() => self.say(format!("Recording, but {} is not connected now.", silent.join(" and "))),
             Ok(()) => self.say(format!("Recording {}. Tell your friends first.", inside.join(" and "))),
+        }
+    }
+    /// False when there is nothing to choose from.
+    fn choose_sources(&mut self) -> bool {
+        if !self.graph.wires.iter().any(|w| w.to == Output::Recorder && w.on) {
+            let call = self.snap.apps.iter().filter(|a| a.has_audio && is_voice_app(&a.exe)).max_by_key(|a| a.playing).cloned();
+            if call.is_none() && !self.mic_live() { self.say("Nothing to record yet. Switch on a sound under What to record."); return false; }
+            if let Some(a) = call { let id = self.graph.add_app(&a.exe, &a.name); self.record_source(id, true); }
+            if let Some(m) = self.graph.mic().map(|m| m.id) { self.record_source(m, true); }
+        }
+        true
+    }
+    /// Discord may open long after the switch was set. A wire that is there but off means the user said no.
+    pub(super) fn keep_late_friends(&mut self) {
+        if !self.graph.keep_last || self.engine.recording().is_some() { return; }
+        for a in self.snap.clone().apps.iter().filter(|a| a.has_audio && is_voice_app(&a.exe)) {
+            if self.graph.kept.iter().any(|k| same_app(k, &a.exe)) { continue; }
+            self.graph.kept.push(a.exe.clone());
+            self.dirty = Some(Instant::now());
+            let id = self.graph.add_app(&a.exe, &a.name);
+            if !self.graph.wires.iter().any(|w| w.from == id && w.to == Output::Recorder) { self.record_source(id, true); }
+        }
+    }
+    /// The moment that just happened, as a file. True when it worked.
+    pub(super) fn save_last(&mut self) -> bool {
+        if !self.graph.keep_last { self.notify("Nothing was kept", "Switch on \"Keep the last 30 seconds\" in Recorder first."); return false; }
+        let to = self.rec_folder();
+        match self.engine.save_last(&to, &stamp()) {
+            Ok(secs) => { self.takes = takes(&to); self.notify(&format!("Saved the last {secs} seconds"), &to.display().to_string()); true }
+            Err(why) => { self.notify("Could not save the last seconds", &why); false }
         }
     }
     /// What goes into the file, what was chosen but gives no sound now, and the voices that are here but not chosen.
@@ -61,7 +86,7 @@ impl App {
             let half = (ui.available_width() - 16.) / 2.;
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.;
-                ui.allocate_ui_with_layout(vec2(half, 0.), Layout::top_down(Align::Min), |ui| { panel(ui, |ui| self.record_panel(ui)); ui.add_space(6.); panel(ui, |ui| self.what(ui)); });
+                ui.allocate_ui_with_layout(vec2(half, 0.), Layout::top_down(Align::Min), |ui| { panel(ui, |ui| self.record_panel(ui)); ui.add_space(6.); panel(ui, |ui| self.last_panel(ui)); ui.add_space(6.); panel(ui, |ui| self.what(ui)); });
                 ui.allocate_ui_with_layout(vec2(half, 0.), Layout::top_down(Align::Min), |ui| panel(ui, |ui| self.files(ui)));
             });
         });
@@ -84,6 +109,17 @@ impl App {
             if ui.add_sized(wide, primary(format!("{}  Record", ph::RECORD))).clicked() { self.start_record(); }
             ui.label(dim("Tell your friends before you record them."));
         }
+    }
+    fn last_panel(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let mut on = self.graph.keep_last;
+            if toggle(ui, &mut on, "Keep the last 30 seconds").changed() && (!on || self.choose_sources()) { self.graph.keep_last = on; self.graph.kept.clear(); self.changed(); }
+            ui.label(bold("Keep the last 30 seconds", 15.));
+        });
+        if !self.graph.keep_last { ui.label(dim("Something funny just happened? Save it after it happened. Uses about 6 MB more memory.")); return; }
+        if ui.add_sized(vec2(ui.available_width(), 38.), Button::new(format!("{}  Save the last 30 seconds", ph::CLOCK_COUNTER_CLOCKWISE))).clicked() { self.save_last(); }
+        if self.engine.recording().is_none() { let missing = self.in_recording().2; if !missing.is_empty() { ui.label(warn(format!("Not kept: {}", missing.join(", ")))); } }
+        ui.label(dim("Stays in memory until you save. Tell your friends that you keep it. Presets do not change what is recorded while this is on. Set a key for it in Settings."));
     }
     fn what(&mut self, ui: &mut egui::Ui) {
         ui.label(bold("What to record", 16.));

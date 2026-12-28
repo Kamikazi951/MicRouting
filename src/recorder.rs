@@ -1,7 +1,7 @@
 //! Writes the recorder's audio to a WAV file that stays readable even if the app dies.
 use crate::graph::Quality;
 use rtrb::{Consumer, Producer, RingBuffer};
-use std::{fs, path::{Path, PathBuf}, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::Relaxed}}, thread, time::{Duration, Instant}};
+use std::{collections::VecDeque, fs, path::{Path, PathBuf}, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::Relaxed}}, thread, time::{Duration, Instant}};
 
 fn spec(q: Quality) -> hound::WavSpec { hound::WavSpec { channels: if q == Quality::Small { 1 } else { 2 }, sample_rate: 48000, bits_per_sample: if q == Quality::High { 24 } else { 16 }, sample_format: hound::SampleFormat::Int } }
 const PART: u32 = 4 * 3600 * 48000; // a WAV cannot pass 4 GB; four hours is well below
@@ -34,6 +34,14 @@ impl Drop for Recording {
 }
 fn free_name(dir: &Path, stamp: &str) -> PathBuf {
     (1..).map(|i| dir.join(if i == 1 { format!("{stamp}.wav") } else { format!("{stamp} ({i}).wav") })).find(|p| !p.exists()).unwrap()
+}
+/// Half a file is of no use, so nothing stays behind when it does not work.
+pub fn save_clip(folder: &Path, stamp: &str, x: &VecDeque<i16>) -> Result<PathBuf, String> {
+    fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let to = free_name(folder, &format!("{stamp} clip"));
+    let go = || { let mut w = hound::WavWriter::create(&to, spec(Quality::Standard))?; for v in x { w.write_sample(*v)?; } w.finalize() };
+    go().map_err(|e| { let _ = fs::remove_file(&to); e.to_string() })?;
+    Ok(to)
 }
 fn write(mut w: hound::WavWriter<std::io::BufWriter<fs::File>>, mut c: Consumer<f32>, stop: &AtomicBool, quality: Quality, next: impl Fn() -> PathBuf) -> hound::Result<()> {
     let mut saved = Instant::now();
@@ -78,5 +86,8 @@ mod tests {
             assert_eq!((w.duration(), w.samples::<i32>().all(|v| (v.unwrap() as f32 / top - 0.5).abs() < 1e-3)), (48000, true));
             assert!(fs::metadata(&f).unwrap().len().abs_diff(bytes) < 200);
         }
+        let clip = save_clip(&dir, "take", &(0..960).collect()).unwrap();
+        let mut w = hound::WavReader::open(&clip).unwrap();
+        assert!(clip.ends_with("take clip.wav") && w.duration() == 480 && w.samples::<i16>().map(Result::unwrap).eq(0..960));
     }
 }

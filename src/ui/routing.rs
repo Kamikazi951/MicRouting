@@ -138,7 +138,7 @@ impl App {
             else if !self.graph.wires.iter().any(|w| w.from == id) {
                 let to = if self.graph.refusal(id, Output::Discord).is_none() { Output::Discord } else { Output::Recorder };
                 if ui.add(Button::new(RichText::new(format!("Send to {}", self.output_name(to as usize))).small().color(ACCENT)).frame(false)).clicked() { self.connect(id, to); }
-            } else { line(ui, dim(if level > 0.003 { "Playing" } else { "Quiet" }), ""); }
+            } else { line(ui, dim(if s.duck { "Lower while you talk" } else if level > 0.003 { "Playing" } else { "Quiet" }), ""); }
         });
         at(ui, Rect::from_min_max(pos2(r.right() - 74., r.top()), pos2(r.right(), r.top() + 30.)), ("switch", id), Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 4.;
@@ -156,6 +156,7 @@ impl App {
                     if ui.button(format!("{}  Choose mic", ph::GEAR_SIX)).clicked() { self.go(Page::Settings); ui.close(); }
                     return;
                 }
+                if self.graph.refusal(id, Output::Discord).is_none() { ui.checkbox(&mut s.duck, "Lower it while I talk").on_hover_text("Friends hear it more quietly while you speak. What you hear does not change."); }
                 if matches!(s.kind, Kind::Sounds { .. }) && ui.button(format!("{}  Open soundboard", ph::MUSIC_NOTES)).clicked() { self.go(Page::Sounds); ui.close(); }
                 if ui.button(format!("{}  Remove", ph::TRASH_SIMPLE)).clicked() { remove = true; ui.close(); }
             });

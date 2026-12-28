@@ -3,6 +3,7 @@ mod presets;
 mod recorder;
 mod routing;
 mod settings;
+mod setup;
 mod sounds;
 mod voice;
 use crate::{apps::Snapshot, command, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_voice_app, same_app}, icons, pick, soundboard, tray, update};
@@ -27,6 +28,7 @@ const WARN: Color32 = Color32::from_rgb(255, 196, 92);
 const ARROWS: f32 = 34.;
 const PICKED: Color32 = Color32::from_rgb(42, 39, 62);
 const RED: Color32 = Color32::from_rgb(255, 104, 100);
+const GREEN: Color32 = Color32::from_rgb(105, 214, 140);
 
 pub const ICON: &[u8] = include_bytes!("../assets/icon.png");
 
@@ -73,13 +75,18 @@ pub struct App {
     catching: Option<(String, bool)>,
     /// The before and after video that is being made.
     video: Option<mpsc::Receiver<Result<PathBuf, String>>>, sign: bool, talk: Talk,
+    /// The first-steps window is open; how much speech there had been when it opened.
+    setup: Option<u32>,
     editing: Option<presets::Edit>, picked_preset: String, back: Vec<(presets::Back, Instant)>,
 }
 
 impl App {
     pub fn new(file: PathBuf, music: PathBuf) -> Self {
         if tray::starts_with_windows() { tray::start_with_windows(true); } // the program may have been moved
+        let new = !file.exists();
         let mut graph = Graph::load(&file);
+        graph.setting_up |= new;
+        let setup = graph.setting_up.then_some(0);
         voice::renew(&mut graph.clean);
         for p in &mut graph.presets { voice::renew(&mut p.clean); }
         let mut engine = Engine::start();
@@ -88,7 +95,7 @@ impl App {
         settings::bind(&graph);
         Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, search: String::new(), rename: None,
             icons: HashMap::new(), icon_budget: 0, src_level: HashMap::new(), out_level: [0.; 3], mic_level: [0.; 2],
-            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, catching: None, video: None, sign: true, talk: Talk::default(), last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
+            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, catching: None, video: None, sign: true, talk: Talk::default(), setup, last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
     }
     /// A new window opens where the last one was.
     pub fn viewport(&self) -> egui::ViewportBuilder {
@@ -184,6 +191,7 @@ impl App {
             tray::Choice::StopRecording | tray::Choice::Record if self.engine.recording().is_some() => self.stop_record(),
             tray::Choice::StopRecording => {}
             tray::Choice::Record => self.start_record(),
+            tray::Choice::SaveLast => { let ok = self.save_last(); if !ok { tray::missing(); } if self.graph.alerts { self.engine.beep(if ok { [780., 1040.] } else { [350., 350.] }); } }
             tray::Choice::StopSounds => self.engine.stop_sounds(),
             tray::Choice::NormalVoice => { self.graph.effect = Effect::Normal; self.changed(); }
             tray::Choice::Voice => { self.graph.effect = command::next_voice(self.graph.effect, i); self.changed(); }
@@ -214,6 +222,7 @@ impl App {
             // Bluetooth and USB mics can be late when Windows starts.
             if !self.mic_told && since.elapsed() > Duration::from_secs(if self.mic_name.is_empty() { 20 } else { 3 }) { self.mic_told = true; if self.mic_blocked() { self.notify("Your mic gives no sound", "Friends cannot hear you. MicRouting's Settings page shows what to check."); } else { self.notify("Your mic is not connected", "Friends cannot hear you."); } }
         }
+        self.keep_late_friends();
         // Muting here is easy to forget; Discord's own mute has its own sign.
         let muted = self.graph.alerts && !self.engine.testing && self.graph.mic().is_some_and(|m| !m.on) && !self.snap.listeners.is_empty();
         if self.talk.while_muted(muted, sh.spoken.load(Relaxed), Instant::now()) {
@@ -387,7 +396,7 @@ impl App {
             let state = self.mic_state();
             let (icon, c) = if state == MicState::Sent { (ph::CHECK_CIRCLE, DIM) } else { (ph::WARNING, WARN) };
             ui.spacing_mut().button_padding.x = 2.;
-            if ui.add(Button::new(RichText::new(format!("{icon} {}", state.text())).size(12.5).color(c)).frame(false)).clicked() { self.go(if matches!(state, MicState::NoCable | MicState::NoMic) { Page::Settings } else { Page::Routing }); }
+            if ui.add(Button::new(RichText::new(format!("{icon} {}", state.text())).size(12.5).color(c)).frame(false)).clicked() { if matches!(state, MicState::NoCable | MicState::NoMic) { self.open_setup(); } else { self.go(Page::Routing); } }
             if let Some(on) = self.graph.mic().map(|m| m.on) {
                 let b = Button::new(RichText::new(if on { format!("{}  Mute my mic", ph::MICROPHONE) } else { format!("{}  Unmute my mic", ph::MICROPHONE_SLASH) }).color(if on { TEXT } else { BG })).corner_radius(9);
                 if ui.add_sized(vec2(ui.available_width(), 36.), if on { b } else { b.fill(WARN) }).on_hover_text("Silent in every program that uses the virtual mic, and in recordings. Muting in Discord mutes only Discord.").clicked() { self.mute_mic(); }
@@ -428,19 +437,21 @@ impl eframe::App for Window {
 impl App {
     /// Installing VB-CABLE often makes it the Windows output. Never fixed by itself: speakers could echo.
     fn pc_warning(&mut self, ui: &mut egui::Ui) {
-        let sh = self.engine.shared.clone();
-        if !sh.pc_into_cable.load(Relaxed) { return; }
+        if !self.engine.shared.pc_into_cable.load(Relaxed) { return; }
         egui::Frame::new().fill(CARD).stroke(Stroke::new(1.5, RED)).corner_radius(12).inner_margin(14.).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(bold(format!("{}  Windows sends all your PC's sound to your friends", ph::WARNING), 16.).color(RED));
             ui.label("This often happens after installing VB-CABLE. Choose where you want to hear your PC.");
-            let mut pick = None;
-            let r = ui.menu_button(format!("{}  Choose my headphones  {}", ph::HEADPHONES, ph::CARET_DOWN), |ui| for d in &self.phones { if ui.button(d).clicked() { pick = Some(d.clone()); ui.close(); } });
-            if r.response.clicked() { self.phones = device_names(wasapi::Direction::Render); }
-            if let Some(d) = pick { self.engine.set_default_output(d); }
-            if sh.output_failed.load(Relaxed) { ui.label(warn("Windows did not accept this. In Sound settings, choose your headphones as output.")); }
+            self.fix_output(ui);
         });
         ui.add_space(10.);
+    }
+    fn fix_output(&mut self, ui: &mut egui::Ui) {
+        let mut pick = None;
+        let r = ui.menu_button(format!("{}  Choose my headphones  {}", ph::HEADPHONES, ph::CARET_DOWN), |ui| for d in &self.phones { if ui.button(d).clicked() { pick = Some(d.clone()); ui.close(); } });
+        if r.response.clicked() { self.phones = device_names(wasapi::Direction::Render); }
+        if let Some(d) = pick { self.engine.set_default_output(d); }
+        if self.engine.shared.output_failed.load(Relaxed) { ui.label(warn("Windows did not accept this. In Sound settings, choose your headphones as output.")); }
     }
     fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
@@ -463,6 +474,7 @@ impl App {
         } });
         if self.adding { self.add_window(&ctx); }
         self.preset_window(&ctx);
+        self.setup_window(&ctx);
         if let Some((text, _)) = self.note.as_ref().filter(|n| n.1.elapsed() < Duration::from_secs(7)) {
             egui::Area::new(Id::unique("note")).anchor(Align2::CENTER_BOTTOM, vec2(84., -18.)).order(egui::Order::Foreground).interactable(false).show(&ctx, |ui| {
                 egui::Frame::new().fill(PICKED).stroke(Stroke::new(1., ACCENT)).corner_radius(10).inner_margin(vec2(16., 10.)).show(ui, |ui| ui.add(Label::new(text.as_str()).extend()));

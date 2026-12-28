@@ -42,6 +42,7 @@ fn read(args: &[String]) -> Option<Result<(Choice, usize, Say), String>> {
     Some(Ok(match args.first()?.as_str() {
         "--mute" => (Choice::Mute, 0, Box::new(|s| if s.real_mic { "Real mic in use" } else { match s.muted { Some(true) => "Muted", Some(false) => "Mic on", None => "No mic" } }.into())),
         "--record" => (Choice::Record, 0, Box::new(|s| if s.recording { "Recording" } else { "Not recording" }.into())),
+        "--save-last" => (Choice::SaveLast, 0, Box::new(|_| "Saved".into())),
         "--stop-sounds" => (Choice::StopSounds, 0, Box::new(|_| "Stopped".into())),
         "--preset" => (Choice::Preset, k, Box::new(move |_| name.clone())),
         "--voice" => match EFFECTS.iter().position(|e| key(&format!("{e:?}")) == k) { Some(i) => (Choice::Voice, i, Box::new(|s| format!("{:?}", s.effect))), None => return Some(Err(format!("No voice {name}"))) },

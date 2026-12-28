@@ -385,6 +385,16 @@ mod tests {
         assert!((go(0.02, 0.) - level(&sine(300., 48000)) + 20.).abs() < 0.2, "off changes nothing");
     }
     #[test]
+    fn auto_volume_holds_back_a_sudden_scream() {
+        let mut l = Level::new();
+        let x = sine(300., 48000 * 4);
+        // Three seconds of normal talk, then ten times as loud from one moment to the next.
+        let y: Vec<f32> = x.chunks_exact(FRAME).enumerate().flat_map(|(i, c)| { let mut f: [f32; FRAME] = std::array::from_fn(|k| c[k] * if i < 300 { 0.35 } else { 3.5 }); l.run(&mut f, 1., true); f }).collect();
+        let (talk, scream) = (level(&y[120000..144000]), level(&y[144480..153600]));
+        println!("scream: 20 dB louder going in, {:.1} dB coming out", scream - talk);
+        assert!(scream - talk < 7.);
+    }
+    #[test]
     fn warmth_adds_overtones_and_a_sharp_s_is_held_back() {
         let on = CleanSettings { rich: 1., ..CleanSettings::OFF };
         let part = |y: &[f32], hz: f32| { let (mut f, mut g) = (Biquad::default(), Biquad::default()); f.high_pass(hz, 0.7); g.high_pass(hz, 0.7); level(&y[9600..].iter().map(|v| g.run(f.run(*v))).collect::<Vec<_>>()) };

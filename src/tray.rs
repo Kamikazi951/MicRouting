@@ -17,8 +17,8 @@ const PRESETS: usize = 100;
 const OPEN: usize = 1;
 const QUIT: usize = 2;
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Choice { StopRecording = 3, StopSounds, NormalVoice, Mute, Record, Preset, Voice, Sound, MuteOn, MuteOff, Update }
-const CHOICES: [Choice; 11] = [Choice::StopRecording, Choice::StopSounds, Choice::NormalVoice, Choice::Mute, Choice::Record, Choice::Preset, Choice::Voice, Choice::Sound, Choice::MuteOn, Choice::MuteOff, Choice::Update];
+pub enum Choice { StopRecording = 3, StopSounds, NormalVoice, Mute, Record, Preset, Voice, Sound, MuteOn, MuteOff, Update, SaveLast }
+const CHOICES: [Choice; 12] = [Choice::StopRecording, Choice::StopSounds, Choice::NormalVoice, Choice::Mute, Choice::Record, Choice::Preset, Choice::Voice, Choice::Sound, Choice::MuteOn, Choice::MuteOff, Choice::Update, Choice::SaveLast];
 /// What the icon shows, and which menu lines make sense now.
 #[derive(Clone, Default, PartialEq)]
 pub struct State { pub tip: String, pub recording: bool, pub sounds: bool, pub effect: Effect, pub muted: Option<bool>,

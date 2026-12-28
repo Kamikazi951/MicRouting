@@ -6,7 +6,7 @@ pub(super) fn bind(g: &Graph) { tray::set_keys(g.keys.iter().map(|k| { let (c, i
 /// `--preset Music night` as a person would say it.
 fn action_name(does: &str) -> String {
     let (what, name) = does.split_once(' ').unwrap_or((does, ""));
-    match what { "--mute" => "Mute or unmute my mic".into(), "--record" => "Start or stop recording".into(), "--stop-sounds" => "Stop all sounds".into(), "--preset" => format!("Preset: {name}"), "--voice" => format!("Voice: {name}"), _ => format!("Sound: {name}") }
+    match what { "--mute" => "Mute or unmute my mic".into(), "--record" => "Start or stop recording".into(), "--save-last" => "Save the last 30 seconds".into(), "--stop-sounds" => "Stop all sounds".into(), "--preset" => format!("Preset: {name}"), "--voice" => format!("Voice: {name}"), _ => format!("Sound: {name}") }
 }
 
 impl App {
@@ -39,7 +39,9 @@ impl App {
     fn actions(&self, ui: &mut egui::Ui) -> Option<String> {
         let mut pick = None;
         ui.horizontal(|ui| {
-            for (icon, name, args) in [(ph::MICROPHONE_SLASH, "Mute", "--mute"), (ph::RECORD, "Record", "--record"), (ph::STOP, "Stop sounds", "--stop-sounds")] { if ui.button(format!("{icon}  {name}")).clicked() { pick = Some(args.to_string()); } }
+            for (icon, name, args) in [(ph::MICROPHONE_SLASH, "Mute", "--mute"), (ph::RECORD, "Record", "--record"), (ph::CLOCK_COUNTER_CLOCKWISE, "Last 30 s", "--save-last"), (ph::STOP, "Stop sounds", "--stop-sounds")] { if ui.button(format!("{icon}  {name}")).clicked() { pick = Some(args.to_string()); } }
+        });
+        ui.horizontal(|ui| {
             let sounds = self.graph.board().map_or(vec![], |b| command::sound_names(&soundboard::list(Path::new(b.1))));
             for (icon, what, flag, names) in [(ph::STACK, "Preset", "--preset", self.graph.presets.iter().map(|p| p.name.clone()).collect::<Vec<_>>()), (ph::MASK_HAPPY, "Voice", "--voice", crate::fx::EFFECTS.map(|e| format!("{e:?}")).into()), (ph::MUSIC_NOTES, "Sound", "--sound", sounds)] {
                 ui.add_enabled_ui(!names.is_empty(), |ui| ui.menu_button(format!("{icon}  {what}  {}", ph::CARET_DOWN), |ui| egui::ScrollArea::vertical().max_height(300.).show(ui, |ui| for n in &names { if ui.button(n).clicked() { pick = Some(format!("{flag} {n}")); ui.close(); } })));
@@ -54,7 +56,10 @@ impl App {
             let ok = sh.cable.load(Relaxed);
             let cable = self.cable_name();
             panel(ui, |ui| {
-                ui.label(bold("Virtual mic", 16.));
+                ui.horizontal(|ui| {
+                    ui.label(bold("Virtual mic", 16.));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.button(format!("{}  Check my setup", ph::LIST_CHECKS)).clicked() { self.open_setup(); });
+                });
                 if ok { ui.label(RichText::new(format!("{}  The virtual mic is ready.", ph::CHECK_CIRCLE)).color(ACCENT)); }
                 else {
                     ui.label(RichText::new(format!("{}  VB-CABLE is missing. It is the free virtual mic that Discord listens to.", ph::WARNING)).color(WARN));

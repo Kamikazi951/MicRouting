@@ -70,6 +70,23 @@
       ]
     },
     {
+      "UUID": "com.kamikazi951.microuting.save-last",
+      "Name": "Save last 30 s",
+      "Tooltip": "Saves the last 30 seconds of the recorder",
+      "Icon": "imgs/a-save-last",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/clip",
+          "TitleAlignment": "bottom",
+          "FontSize": 12
+        }
+      ]
+    },
+    {
       "UUID": "com.kamikazi951.microuting.preset",
       "Name": "Preset",
       "Tooltip": "Switches wires, volumes and voice at once",
