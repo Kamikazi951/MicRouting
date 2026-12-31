@@ -185,7 +185,7 @@ impl App {
             let small = |ui: &mut egui::Ui, t: RichText| ui.add(Button::new(t).frame(false).truncate());
             ui.spacing_mut().button_padding = Vec2::ZERO;
             match OUTPUTS[i] {
-                Output::Discord => { if self.engine.shared.cable.load(Relaxed) { if small(ui, match self.snap.listeners.as_slice() { [] => dim(crate::engine::CABLE), [one] => RichText::new(format!("{one} is listening")).small().color(ACCENT), many => RichText::new(format!("{} apps are listening", many.len())).small().color(ACCENT) }).on_hover_text(format!("The virtual mic: what Discord, games and calls hear. They list it as {}. Click for the steps.", self.cable_name())).clicked() { self.go(Page::Settings); } } else if small(ui, warn("Not set up. Click here")).clicked() { self.go(Page::Settings); } }
+                Output::Discord => { if self.engine.shared.cable.load(Relaxed) { if small(ui, match self.snap.listeners.as_slice() { [] => dim(crate::engine::CABLE), [one] => RichText::new(format!("{one} is listening")).small().color(ACCENT), many => RichText::new(format!("{} apps are listening", many.len())).small().color(ACCENT) }).on_hover_text(format!("The virtual mic: what Discord, games and calls hear. They list it as {}. Click for the steps.", self.cable_name())).clicked() { self.go(Page::Settings); self.steps = true; } } else if small(ui, warn("Not set up. Click here")).clicked() { self.go(Page::Settings); } }
                 Output::Headphones => {
                     let t = if self.headphones_silent() { warn("No sound. Choose one") } else { dim("Only you hear this") };
                     if small(ui, t).on_hover_text(format!("Not a mic: what you wire here plays in your ears. Now: {}. Click to change it.", if self.graph.headphones.is_empty() { "the Windows default output" } else { &self.graph.headphones })).clicked() { self.go(Page::Settings); }
@@ -213,7 +213,8 @@ impl App {
     }
     pub(super) fn add_window(&mut self, ctx: &egui::Context) {
         let (mut open, mut pick, snap) = (true, None, self.snap.clone());
-        egui::Window::new("Add an app").open(&mut open).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([400., 460.]).show(ctx, |ui| {
+        egui::Window::new("Add an app").title_bar(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([400., 460.]).show(ctx, |ui| {
+            open = !title(ui, "Add an app");
             ui.add(TextEdit::singleline(&mut self.search).hint_text(format!("{}  Search", ph::MAGNIFYING_GLASS)).desired_width(f32::INFINITY).margin(vec2(10., 8.)));
             let q = self.search.to_lowercase();
             egui::ScrollArea::vertical().max_height(370.).auto_shrink(false).show(ui, |ui| {

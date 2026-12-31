@@ -63,7 +63,7 @@ pub struct Graph {
     pub preset: String,
     /// A click on a preset switches at once; otherwise it only picks it, and "Set as active" switches.
     pub one_click: bool,
-    /// Ask GitHub for a newer version once a day.
+    /// Ask GitHub for a newer version at the start and every six hours.
     pub updates: bool,
     pub keys: Vec<Hotkey>,
     /// Tell the user when they talk while muted, and answer a mute key with a tone.

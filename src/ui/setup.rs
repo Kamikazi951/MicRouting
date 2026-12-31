@@ -26,10 +26,14 @@ impl App {
         let everywhere = sh.is_default.load(Relaxed) && sh.is_default_for_calls.load(Relaxed);
         let (wrong, right) = (self.snap.missing_out.join(" and "), self.snap.listeners.join(" and "));
         let used = cable && wrong.is_empty() && (everywhere || !right.is_empty());
-        egui::Window::new("Get ready").open(&mut open).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([520., 480.]).show(ctx, |ui| {
-            ui.add_space(4.);
+        egui::Window::new("Get ready").title_bar(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([520., 480.]).show(ctx, |ui| {
+            open = !title(ui, "Get ready");
+            ui.add_space(8.);
             check(ui, cable, "Virtual mic", if cable { "Installed." } else { "Install VB-CABLE, the free virtual mic, then restart the PC." }, |ui| if !cable && ui.add(primary(format!("{}  Open the VB-CABLE page", ph::ARROW_SQUARE_OUT))).clicked() { super::open("https://vb-audio.com/Cable/"); });
             check(ui, heard && sent, "Your mic", if heard && !on { "You are muted. Unmute your mic." } else if heard && !sent { "It is not sent to your friends. In Routing, switch on its wire and its volume." } else if heard { "Your voice comes in." } else if live { "Say a few words. If the bar does not move, choose another mic." } else if self.mic_blocked() { "Windows gives no sound from this mic. Choose another one, or check mic access." } else { "Not connected. Plug it in, or choose another one." }, |ui| {
+                // The page behind is out of reach, so its fixes are here.
+                if heard && !on && ui.add(primary(format!("{}  Unmute my mic", ph::MICROPHONE))).clicked() { self.mute_mic(); }
+                if heard && on && !sent && ui.add(primary("Show it in Routing")).clicked() { self.go(Page::Routing); close = true; }
                 let before = self.real_mic();
                 self.device_menu(ui, true);
                 if self.real_mic() != before { self.open_setup(); }

@@ -138,12 +138,12 @@ impl App {
         if ui.button(format!("{}  Add an app", ph::PLUS)).clicked() { self.adding = true; }
     }
     fn files(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        row(ui, 32., |ui| {
             ui.label(bold("Your recordings", 16.));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.button(format!("{}  Open folder", ph::FOLDER_OPEN)).clicked() { let to = self.rec_folder(); if fs::create_dir_all(&to).is_ok() { open(&to); } });
         });
         if !self.graph.recordings.is_empty() && !Path::new(&self.graph.recordings).is_dir() { ui.label(warn("This folder is not there now. Plug in its drive, or choose another one in Settings.")); }
-        else if self.takes.is_empty() { ui.label(dim("Nothing yet. Your recordings will show up here.")); }
+        else if self.takes.is_empty() { empty(ui, ph::WAVEFORM, "Nothing yet", "Your recordings will show up here."); }
         for t in self.takes.iter().take(30) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(ph::FILE_AUDIO).size(20.).color(DIM));

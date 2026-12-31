@@ -22,7 +22,7 @@ const EDGE: Color32 = Color32::from_rgb(38, 36, 48);
 const TEXT: Color32 = Color32::from_rgb(238, 238, 242);
 const DIM: Color32 = Color32::from_rgb(166, 166, 176);
 const ACCENT: Color32 = Color32::from_rgb(163, 150, 255);
-const OFF: Color32 = Color32::from_rgb(112, 112, 122);
+const OFF: Color32 = Color32::from_rgb(128, 128, 140);
 const WARN: Color32 = Color32::from_rgb(255, 196, 92);
 /// Distance between the arrows on a wire.
 const ARROWS: f32 = 34.;
@@ -77,6 +77,9 @@ pub struct App {
     video: Option<mpsc::Receiver<Result<PathBuf, String>>>, sign: bool, talk: Talk,
     /// The first-steps window is open; how much speech there had been when it opened.
     setup: Option<u32>,
+    /// Which part of Settings is open, and whether to show the Discord steps there.
+    part: usize,
+    steps: bool,
     editing: Option<presets::Edit>, picked_preset: String, back: Vec<(presets::Back, Instant)>,
 }
 
@@ -95,7 +98,7 @@ impl App {
         settings::bind(&graph);
         Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, search: String::new(), rename: None,
             icons: HashMap::new(), icon_budget: 0, src_level: HashMap::new(), out_level: [0.; 3], mic_level: [0.; 2],
-            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, catching: None, video: None, sign: true, talk: Talk::default(), setup, last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
+            mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, catching: None, video: None, sign: true, talk: Talk::default(), setup, part: 0, steps: false, last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
     }
     /// A new window opens where the last one was.
     pub fn viewport(&self) -> egui::ViewportBuilder {
@@ -230,7 +233,7 @@ impl App {
             self.notify("You are muted", &format!("{} cannot hear you.", self.snap.listeners.join(" and ")));
         }
         update::RECORDING.store(self.engine.recording().is_some(), Relaxed);
-        if self.graph.updates { update::daily(); }
+        if self.graph.updates { update::regularly(); }
         let newer = if let update::State::Found(r) = update::state() { Some(r.version) } else { None };
         if let Some(v) = newer.as_ref().filter(|v| **v != self.graph.told_update) {
             self.graph.told_update = v.clone();
@@ -261,7 +264,7 @@ impl App {
     fn stop_testing(&mut self) { self.engine.preview_stop(); self.listen(false); if self.engine.testing { self.engine.testing = false; self.engine.sync(&self.graph); } }
     fn changed(&mut self) { self.engine.sync(&self.graph); self.dirty = Some(Instant::now()); }
     fn say(&mut self, s: impl Into<String>) { self.note = Some((s.into(), Instant::now())); }
-    fn go(&mut self, p: Page) { self.page = p; self.rename = None; if p == Page::Recorder { self.takes = recorder::takes(&self.rec_folder()); } if p == Page::Sounds { self.list_sounds(); } if p != Page::Voice { self.stop_testing(); } self.catch(None); }
+    fn go(&mut self, p: Page) { self.page = p; self.part = 0; self.rename = None; if p == Page::Recorder { self.takes = recorder::takes(&self.rec_folder()); } if p == Page::Sounds { self.list_sounds(); } if p != Page::Voice { self.stop_testing(); } self.catch(None); }
     fn rec_folder(&self) -> PathBuf { if self.graph.recordings.is_empty() { self.music.clone() } else { self.graph.recordings.clone().into() } }
     fn list_sounds(&mut self) { self.sounds = self.graph.board().map_or(vec![], |b| soundboard::list(Path::new(b.1))); }
     fn pick(&mut self, what: Pick) { if self.picking.is_none() { self.picking = Some((what, pick::folder())); } }
@@ -393,6 +396,11 @@ impl App {
             if resp.clicked() { self.go(p); }
         }
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            // Always in sight, so nobody has to go and look for an update.
+            let version = match update::state() { update::State::Latest => format!("{}  Up to date", update::NOW), update::State::Looking => format!("{}  Checking...", update::NOW), _ => format!("Version {}", update::NOW) };
+            ui.spacing_mut().button_padding = vec2(2., 2.);
+            if ui.add(Button::new(RichText::new(version).size(12.).color(OFF)).frame(false)).on_hover_text("About MicRouting and its updates").clicked() { self.go(Page::Settings); self.part = 3; }
+            ui.spacing_mut().button_padding = vec2(12., 6.);
             let state = self.mic_state();
             let (icon, c) = if state == MicState::Sent { (ph::CHECK_CIRCLE, DIM) } else { (ph::WARNING, WARN) };
             ui.spacing_mut().button_padding.x = 2.;
@@ -472,6 +480,12 @@ impl App {
             Page::Recorder => self.recorder(ui),
             Page::Settings => self.settings(ui),
         } });
+        // A dialog dims the page and keeps clicks off it.
+        if self.adding || self.editing.is_some() || self.setup.is_some() {
+            let all = ctx.viewport_rect();
+            ui.painter().rect_filled(all, 0., Color32::from_black_alpha(150));
+            ui.interact(all, Id::unique("dimmed"), Sense::click_and_drag());
+        }
         if self.adding { self.add_window(&ctx); }
         self.preset_window(&ctx);
         self.setup_window(&ctx);
@@ -544,6 +558,27 @@ fn glide(ui: &egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, to: f32) -> 
     ui.data_mut(|d| d.insert_temp(id, now));
     now
 }
+/// One line of controls, all centred on each other.
+fn row<R>(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), height), Layout::left_to_right(Align::Center), |ui| { ui.set_min_size(vec2(ui.available_width(), height)); add(ui) }).inner
+}
+/// The top of a dialog. True when it should close.
+fn title(ui: &mut egui::Ui, text: &str) -> bool {
+    row(ui, 32., |ui| {
+        ui.label(bold(text, 18.));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(Button::new(RichText::new(ph::X).size(17.).color(DIM)).frame_when_inactive(false)).on_hover_text("Close").clicked()).inner
+    })
+}
+/// What a list shows while there is nothing in it.
+fn empty(ui: &mut egui::Ui, icon: &str, what: &str, about: &str) {
+    ui.vertical_centered(|ui| {
+        ui.add_space(28.);
+        ui.label(RichText::new(icon).size(38.).color(OFF));
+        ui.label(bold(what, 15.5));
+        ui.label(dim(about));
+        ui.add_space(16.);
+    });
+}
 fn focus_ring(ui: &egui::Ui, resp: &Response, r: Rect) { if resp.has_focus() { ui.painter().rect_stroke(r.expand(2.), 10., Stroke::new(1.5, TEXT), StrokeKind::Outside); } }
 fn toggle(ui: &mut egui::Ui, on: &mut bool, label: &str) -> Response {
     let (r, mut resp) = ui.allocate_exact_size(vec2(40., 22.), Sense::click());
@@ -581,12 +616,12 @@ fn slide_from(ui: &mut egui::Ui, v: &mut f32, max: f32, width: f32, zero: f32) -
     focus_ring(ui, &resp, r);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
-/// -60 dB to 0 dB, left to right.
+/// -60 dB to 0 dB, left to right. Green, so it never looks like a bar you can move.
 fn meter(ui: &mut egui::Ui, level: f32, on: bool) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 5.), Sense::hover());
     ui.painter().rect_filled(r, 2.5, FIELD);
     let k = ((20. * level.max(1e-6).log10() + 60.) / 60.).clamp(0., 1.);
-    if k > 0. { ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(r.width() * k, 5.)), 2.5, if !on { OFF } else if level > 0.85 { WARN } else { ACCENT }); }
+    if k > 0. { ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(r.width() * k, 5.)), 2.5, if !on { OFF } else if level > 0.85 { WARN } else { GREEN }); }
 }
 fn short(s: &str, n: usize) -> String { if s.chars().count() <= n { s.into() } else { s.chars().take(n - 1).chain(['…']).collect() } }
 fn clock(s: u64) -> String { if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) } }
@@ -623,6 +658,29 @@ mod tests {
         assert!(!go(true, 980, 6) && !go(true, 1020, 9)); // coughs far apart never add up
         assert!(!go(true, 1100, 11) && go(true, 1300, 12) && !go(true, 1900, 14));
         assert!(!go(false, 1900, 15) && !go(true, 1900, 16) && go(true, 2100, 18));
+    }
+    /// Starts the engine, which opens the virtual cable, so run by hand: cargo test -- --ignored a_dialog_keeps
+    #[test]
+    #[ignore]
+    fn a_dialog_keeps_clicks_off_the_page_and_settings_has_its_parts() {
+        let dir = std::env::temp_dir().join(format!("microuting-dialog-{}", std::process::id()));
+        Graph { told_tray: true, ..Default::default() }.save(&dir.join("settings.json")).unwrap();
+        let ctx = egui::Context::default();
+        let mut app = App::new(dir.join("settings.json"), dir.clone());
+        app.dress(&ctx);
+        app.setup = None;
+        let mut h = Hand { ctx, app, t: 0. };
+        h.app.adding = true;
+        h.click(80., 256.); // Settings in the sidebar, under the dimmed page
+        assert!(h.app.page == Page::Routing && h.app.adding);
+        h.frame(vec![Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        h.frame(vec![Event::Key { key: Key::Escape, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE }]);
+        assert!(!h.app.adding);
+        h.click(80., 256.);
+        for (x, part) in [(340., 1), (440., 2), (540., 3), (240., 0)] { h.click(x, 112.); assert_eq!(h.app.part, part); }
+        h.click(340., 112.);
+        h.app.go(Page::Settings); // from a card in Routing: devices and the steps are in the first part
+        assert_eq!(h.app.part, 0);
     }
     /// Starts the engine, which opens the virtual cable, so run by hand: cargo test -- --ignored presets_switch
     #[test]

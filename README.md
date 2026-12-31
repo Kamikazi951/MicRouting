@@ -25,7 +25,7 @@ A light Windows audio router, soundboard and voice changer for Discord, games an
 - **OBS.** Nothing to install. [How to set it up](#streaming-with-obs)
 - **Recorder.** Record your friends, your mic or a single app. Choose the folder and the quality.
 - **Hear yourself** live, or record five seconds and compare before and after. Only you hear it.
-- **Updates with one click.** When it starts and then once a day, it asks GitHub for a newer version and shows an **Update** button. The download is checked, installed, and MicRouting opens again.
+- **Updates with one click.** When it starts and then every six hours, it asks GitHub for a newer version and shows an **Update** button. The download is checked, installed, and MicRouting opens again.
 - **Stays out of the way.** Close the window and it keeps working beside the clock. It can start with Windows.
 
 | Filters | Tone |
@@ -137,7 +137,7 @@ Works on 64-bit Windows 11. Windows 10 (2004 or newer) should work but has not b
 
 ## Privacy
 
-- No account, no ads, no tracking. MicRouting goes online for one thing: when it starts and then once a day (every hour while GitHub does not answer) it asks for the newest version number, and it downloads an update when you click **Update**. GitHub sees your IP address, as with any web page. You can switch this off in **Settings**. The buttons that open a web page use your browser.
+- No account, no ads, no tracking. MicRouting goes online for one thing: when it starts and then every six hours (every five minutes while GitHub does not answer) it asks for the newest version number, and it downloads an update when you click **Update**. GitHub sees your IP address, as with any web page. You can switch this off in **Settings**. The buttons that open a web page use your browser.
 - Your voice stays in memory. It is written to disk only when you press **Record**, **Save the last 30 seconds** or **Save as a video**. If you switch on *Keep the last 30 seconds*, that sound, your friends' voices included, also waits in memory only and is overwritten all the time. The video stays on your PC; MicRouting never uploads it.
 - For hotkeys, Windows tells MicRouting only about the keys you chose. It does not read what you type.
 - Tell people before you record them. In many places the law asks for it.

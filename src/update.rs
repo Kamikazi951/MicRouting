@@ -4,7 +4,10 @@ use windows::{Win32::{Networking::WinHttp::*, Security::Cryptography::{BCRYPT_SH
 
 const REPO: &str = "Kamikazi951/MicRouting";
 pub const NOW: &str = env!("CARGO_PKG_VERSION");
-const DAY: Duration = Duration::from_secs(24 * 3600);
+/// One look is about 10 KB.
+const EVERY: Duration = Duration::from_secs(6 * 3600);
+/// Windows starts us before the internet is there.
+const RETRY: Duration = Duration::from_secs(5 * 60);
 /// Bigger than any installer of ours; anything beyond is not ours.
 const LIMIT: usize = 100 << 20;
 
@@ -23,20 +26,20 @@ pub fn state() -> State { STATE.lock().unwrap().clone() }
 /// Our own folder, emptied at the next look: after an update nobody is left to do it.
 fn folder() -> PathBuf { std::env::temp_dir().join("MicRouting-update") }
 pub fn failed() -> Option<String> { FAILED.lock().unwrap().take() }
-/// Looks when the program starts and then once a day; sooner again when there was no internet.
-pub fn daily() {
+/// Looks when the program starts and then every six hours; sooner again when there was no internet.
+pub fn regularly() {
     if cfg!(test) || NEXT.lock().unwrap().is_some_and(|t| Instant::now() < t) { return; }
     look();
 }
 pub fn look() {
     let mut s = STATE.lock().unwrap();
-    *NEXT.lock().unwrap() = Some(Instant::now() + DAY);
+    *NEXT.lock().unwrap() = Some(Instant::now() + EVERY);
     if matches!(*s, State::Looking | State::Loading(..) | State::Installing) { return; }
     let before = std::mem::replace(&mut *s, State::Looking);
     std::thread::spawn(move || {
         let _ = fs::remove_dir_all(folder());
         let found = get(&format!("https://api.github.com/repos/{REPO}/releases/latest"), 1 << 20, |_| {});
-        if found.is_err() { *NEXT.lock().unwrap() = Some(Instant::now() + DAY / 24); }
+        if found.is_err() { *NEXT.lock().unwrap() = Some(Instant::now() + RETRY); }
         *STATE.lock().unwrap() = match found { Ok(text) => newer(&text, NOW).map_or(State::Latest, State::Found), Err(_) if matches!(before, State::Found(_)) => before, Err(_) => State::Offline };
     });
 }

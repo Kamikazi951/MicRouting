@@ -51,12 +51,15 @@ impl App {
     }
     pub(super) fn settings(&mut self, ui: &mut egui::Ui) {
         header(ui, "Settings", "Set these once, then forget them.");
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        if let Some(i) = segments(ui, &[(ph::MICROPHONE, "Sound", self.part == 0), (ph::KEYBOARD, "Hotkeys", self.part == 1), (ph::GEAR_SIX, "App", self.part == 2), (ph::INFO, "About", self.part == 3)]) { self.part = i; self.catch(None); }
+        ui.add_space(6.);
+        egui::ScrollArea::vertical().id_salt(self.part).auto_shrink(false).show(ui, |ui| {
             let sh = self.engine.shared.clone();
             let ok = sh.cable.load(Relaxed);
             let cable = self.cable_name();
+            if self.part == 0 {
             panel(ui, |ui| {
-                ui.horizontal(|ui| {
+                row(ui, 32., |ui| {
                     ui.label(bold("Virtual mic", 16.));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.button(format!("{}  Check my setup", ph::LIST_CHECKS)).clicked() { self.open_setup(); });
                 });
@@ -77,11 +80,15 @@ impl App {
                     if sh.default_failed.load(Relaxed) { ui.label(warn("Windows did not accept this. Set it by hand: Sound settings, Recording, Set as Default Device.")); }
                     ui.add_space(4.);
                 }
-                ui.label(dim("In Discord, open Settings, then Voice & Video:"));
-                for (n, what, value) in [("1", "Input Device", cable.as_str()), ("2", "Output Device", "your headphones"), ("3", "Noise Suppression", "None, or Discord will cut your sound effects"), ("4", "Input Mode", "Voice Activity, or hold your key while a sound plays")] {
-                    ui.horizontal(|ui| { ui.label(bold(n, 14.5).color(ACCENT)); ui.label(what); ui.label(RichText::new(ph::ARROW_RIGHT).color(DIM)); ui.label(bold(value, 14.5)); });
-                }
-                ui.label(dim(format!("In OBS, no plugin is needed: open Settings, then Audio, and choose {cable} as Mic/Auxiliary Audio.")));
+                // Out of the way once a program listens.
+                let show = std::mem::take(&mut self.steps).then_some(true);
+                egui::CollapsingHeader::new("Steps for Discord and OBS").default_open(self.snap.listeners.is_empty()).open(show).show(ui, |ui| {
+                    ui.label(dim("In Discord, open Settings, then Voice & Video:"));
+                    egui::Grid::new("steps").num_columns(2).spacing([24., 8.]).show(ui, |ui| for (what, value) in [("Input Device", cable.as_str()), ("Output Device", "your headphones"), ("Noise Suppression", "None, or Discord will cut your sound effects"), ("Input Mode", "Voice Activity, or hold your key while a sound plays")] {
+                        ui.label(RichText::new(what).color(DIM)); ui.label(bold(value, 14.5)); ui.end_row();
+                    });
+                    ui.label(dim(format!("In OBS, no plugin is needed: open Settings, then Audio, and choose {cable} as Mic/Auxiliary Audio.")));
+                });
             });
             ui.add_space(6.);
             panel(ui, |ui| {
@@ -103,34 +110,19 @@ impl App {
             });
             ui.add_space(6.);
             panel(ui, |ui| {
-                ui.label(bold("Recordings", 16.));
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(ph::FOLDER).size(19.).color(DIM));
-                    let at = self.rec_folder().display().to_string();
-                    ui.label(short(&at, 60)).on_hover_text(&at);
-                    if ui.button("Change folder").clicked() { self.pick(Pick::Recordings); }
-                    if !self.graph.recordings.is_empty() && ui.button("Use Music").clicked() { self.graph.recordings.clear(); self.changed(); }
+                ui.label(bold("Names", 16.));
+                ui.label(dim("Leave a name empty to use the one from Windows. Names you type here show only in MicRouting. To rename an app or your mic, double-click its name in Routing."));
+                let mut names = self.graph.output_names.clone();
+                egui::Grid::new("names").num_columns(2).spacing([18., 10.]).show(ui, |ui| for (i, (icon, n)) in [ph::MICROPHONE_STAGE, ph::HEADPHONES, ph::RECORD].into_iter().zip(&mut names).enumerate() {
+                    ui.label(RichText::new(icon).size(19.).color(DIM));
+                    ui.add(TextEdit::singleline(n).hint_text(self.windows_name(i)).char_limit(40).desired_width(240.).margin(vec2(10., 6.)));
+                    ui.end_row();
                 });
-                let all = [Quality::Small, Quality::Standard, Quality::High];
-                let now = self.graph.quality;
-                if let Some(i) = segments(ui, &[(ph::MICROPHONE, "Small", now == all[0]), (ph::DISC, "Standard", now == all[1]), (ph::DIAMOND, "High", now == all[2])]) { self.graph.quality = all[i]; self.changed(); }
-                ui.label(dim(match self.graph.quality {
-                    Quality::Small => "One channel, 16-bit. Good for voices. About 350 MB an hour.",
-                    Quality::Standard => "Stereo, 16-bit, like a CD. About 700 MB an hour.",
-                    Quality::High => "Stereo, 24-bit, for editing later. About 1 GB an hour.",
-                }));
-                if self.engine.recording().is_some() { ui.label(dim("A change here starts with the next recording.")); }
+                if names != self.graph.output_names { self.graph.output_names = names; self.changed(); }
+                if ui.button(format!("{}  Rename devices in Windows", ph::ARROW_SQUARE_OUT)).on_hover_text("Click a device there, then Rename. Discord shows the new name.").clicked() { open("ms-settings:sound"); }
             });
-            ui.add_space(6.);
-            panel(ui, |ui| {
-                ui.label(bold("Presets", 16.));
-                ui.horizontal(|ui| {
-                    if toggle(ui, &mut self.graph.one_click, "One click switches the preset").changed() { self.changed(); }
-                    ui.label("One click switches the preset");
-                });
-                ui.label(dim(if self.graph.one_click { "In Routing, a click on a preset uses it at once." } else { "In Routing, a click only picks a preset. \"Set as active\" uses it." }));
-            });
-            ui.add_space(6.);
+            }
+            if self.part == 1 {
             panel(ui, |ui| {
                 ui.label(bold("Hotkeys", 16.));
                 ui.label("Work while another program is in front, also in most games. Choose what the key does, then press it.");
@@ -168,7 +160,8 @@ impl App {
                     ui.label(dim("OpenDeck: add Run Command, paste it in Key down, and tick Show on key. Stream Deck: add System, then Open, and paste it."));
                 });
             });
-            ui.add_space(6.);
+            }
+            if self.part == 2 {
             panel(ui, |ui| {
                 ui.label(bold("Always ready", 16.));
                 ui.horizontal(|ui| {
@@ -181,33 +174,68 @@ impl App {
             });
             ui.add_space(6.);
             panel(ui, |ui| {
-                ui.label(bold("Updates", 16.));
+                ui.label(bold("Recordings", 16.));
                 ui.horizontal(|ui| {
-                    if toggle(ui, &mut self.graph.updates, "Look for new versions").changed() { self.changed(); }
-                    ui.label("Look for new versions");
+                    ui.label(RichText::new(ph::FOLDER).size(19.).color(DIM));
+                    let at = self.rec_folder().display().to_string();
+                    ui.label(short(&at, 60)).on_hover_text(&at);
+                    if ui.button("Change folder").clicked() { self.pick(Pick::Recordings); }
+                    if !self.graph.recordings.is_empty() && ui.button("Use Music").clicked() { self.graph.recordings.clear(); self.changed(); }
                 });
-                ui.horizontal(|ui| {
-                    let s = update::state();
-                    if matches!(s, update::State::Unknown | update::State::Offline | update::State::Latest) && ui.button(format!("{}  Check now", ph::ARROWS_CLOCKWISE)).clicked() { update::look(); }
-                    self.update_button(ui);
-                    let text = match s { update::State::Looking => " Looking...", update::State::Offline => " GitHub did not answer.", update::State::Latest => " You have the newest version.", _ => "" };
-                    ui.label(dim(format!("You have {}.{text}", update::NOW)));
-                });
-                ui.label(dim("Asks GitHub for the newest version number at the start and then once a day, and sends nothing about you. Nothing is installed until you click Update."));
+                let all = [Quality::Small, Quality::Standard, Quality::High];
+                let now = self.graph.quality;
+                if let Some(i) = segments(ui, &[(ph::MICROPHONE, "Small", now == all[0]), (ph::DISC, "Standard", now == all[1]), (ph::DIAMOND, "High", now == all[2])]) { self.graph.quality = all[i]; self.changed(); }
+                ui.label(dim(match self.graph.quality {
+                    Quality::Small => "One channel, 16-bit. Good for voices. About 350 MB an hour.",
+                    Quality::Standard => "Stereo, 16-bit, like a CD. About 700 MB an hour.",
+                    Quality::High => "Stereo, 24-bit, for editing later. About 1 GB an hour.",
+                }));
+                if self.engine.recording().is_some() { ui.label(dim("A change here starts with the next recording.")); }
             });
             ui.add_space(6.);
             panel(ui, |ui| {
-                ui.label(bold("Names", 16.));
-                ui.label(dim("Leave a name empty to use the one from Windows. Names you type here show only in MicRouting. To rename an app or your mic, double-click its name in Routing."));
-                let mut names = self.graph.output_names.clone();
-                egui::Grid::new("names").num_columns(2).spacing([18., 10.]).show(ui, |ui| for (i, (icon, n)) in [ph::MICROPHONE_STAGE, ph::HEADPHONES, ph::RECORD].into_iter().zip(&mut names).enumerate() {
-                    ui.label(RichText::new(icon).size(19.).color(DIM));
-                    ui.add(TextEdit::singleline(n).hint_text(self.windows_name(i)).char_limit(40).desired_width(240.).margin(vec2(10., 6.)));
-                    ui.end_row();
+                ui.label(bold("Presets", 16.));
+                ui.horizontal(|ui| {
+                    if toggle(ui, &mut self.graph.one_click, "One click switches the preset").changed() { self.changed(); }
+                    ui.label("One click switches the preset");
                 });
-                if names != self.graph.output_names { self.graph.output_names = names; self.changed(); }
-                if ui.button(format!("{}  Rename devices in Windows", ph::ARROW_SQUARE_OUT)).on_hover_text("Click a device there, then Rename. Discord shows the new name.").clicked() { open("ms-settings:sound"); }
+                ui.label(dim(if self.graph.one_click { "In Routing, a click on a preset uses it at once." } else { "In Routing, a click only picks a preset. \"Set as active\" uses it." }));
             });
+            }
+            if self.part == 3 {
+            panel(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(l) = &self.logo { ui.image((l.id(), Vec2::splat(52.))); }
+                    ui.add_space(4.);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 4.;
+                        ui.label(bold(format!("MicRouting {}", update::NOW), 18.));
+                        let (text, c) = match update::state() {
+                            update::State::Unknown => ("Not checked yet.".into(), DIM),
+                            update::State::Looking => ("Looking for a new version...".into(), DIM),
+                            update::State::Offline => ("GitHub did not answer. Check your internet.".into(), WARN),
+                            update::State::Latest => (format!("{}  You have the newest version.", ph::CHECK_CIRCLE), GREEN),
+                            update::State::Found(r) => (format!("Version {} is ready to install.", r.version), ACCENT),
+                            update::State::Loading(r, _) => (format!("Getting version {}.", r.version), DIM),
+                            update::State::Installing => ("Installing. It opens again by itself.".into(), DIM),
+                        };
+                        ui.label(RichText::new(text).color(c));
+                    });
+                });
+                ui.add_space(6.);
+                ui.horizontal(|ui| {
+                    if matches!(update::state(), update::State::Unknown | update::State::Offline | update::State::Latest) && ui.button(format!("{}  Check now", ph::ARROWS_CLOCKWISE)).clicked() { update::look(); }
+                    self.update_button(ui);
+                    if ui.button(format!("{}  What is new", ph::ARROW_SQUARE_OUT)).clicked() { open("https://github.com/Kamikazi951/MicRouting/releases"); }
+                });
+                ui.add_space(6.);
+                ui.horizontal(|ui| {
+                    if toggle(ui, &mut self.graph.updates, "Look for new versions by itself").changed() { self.changed(); }
+                    ui.label("Look for new versions by itself");
+                });
+                ui.label(dim("When MicRouting starts, then every 6 hours. One look is about 10 KB. It asks GitHub for the newest version number and sends nothing about you. Nothing is installed until you click Update."));
+            });
+            }
         });
     }
 }

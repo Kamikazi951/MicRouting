@@ -11,7 +11,7 @@ impl App {
                 if ui.add(primary(format!("{}  Choose a folder", ph::FOLDER_OPEN))).clicked() { self.pick(Pick::Sounds); }
             });
         };
-        panel(ui, |ui| ui.horizontal(|ui| {
+        panel(ui, |ui| row(ui, 34., |ui| {
             let mut volume = self.graph.source(id).map_or(1., |s| s.volume);
             ui.label(RichText::new(if volume == 0. { ph::SPEAKER_X } else { ph::SPEAKER_HIGH }).size(19.).color(DIM));
             if slide(ui, &mut volume, 2., 130.).on_hover_text("Volume of every sound").changed() { if let Some(s) = self.graph.sources.iter_mut().find(|s| s.id == id) { s.volume = volume; } self.changed(); }
@@ -39,7 +39,11 @@ impl App {
             if ui.add(primary(format!("{}  Choose a folder", ph::FOLDER_OPEN))).clicked() { self.pick(Pick::Sounds); }
             return;
         }
-        if self.sounds.is_empty() { ui.add_space(8.); ui.label(dim("No sounds in this folder. Put some MP3 files in it, then come back to this page.")); return; }
+        if self.sounds.is_empty() {
+            empty(ui, ph::MUSIC_NOTES, "No sounds in this folder", "Put some MP3 files in it, then come back to this page.");
+            ui.vertical_centered(|ui| if ui.add(primary(format!("{}  Open folder", ph::FOLDER_OPEN))).clicked() { open(&folder); });
+            return;
+        }
         ui.horizontal(|ui| {
             ui.add(TextEdit::singleline(&mut self.sound_search).hint_text(format!("{}  Search {} sounds", ph::MAGNIFYING_GLASS, self.sounds.len())).desired_width(260.).margin(vec2(10., 7.)));
         });
@@ -47,7 +51,10 @@ impl App {
         let q = self.sound_search.to_lowercase();
         let shown: Vec<PathBuf> = self.sounds.iter().filter(|p| sound_name(p).to_lowercase().contains(&q)).cloned().collect();
         let cols = ((ui.available_width() / 190.) as usize).max(1);
-        let size = vec2((ui.available_width() - 14. - (cols - 1) as f32 * 10.) / cols as f32, 56.);
+        if shown.is_empty() { return empty(ui, ph::MAGNIFYING_GLASS, "No sound has this name", "Try fewer letters."); }
+        // Room for the scroll bar only when there is one.
+        let bar = if shown.len().div_ceil(cols) as f32 * 66. > ui.available_height() { 14. } else { 0. };
+        let size = vec2((ui.available_width() - bar - (cols - 1) as f32 * 10.) / cols as f32, 56.);
         egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, size.y + 2., shown.len().div_ceil(cols), |ui, rows| {
             ui.spacing_mut().item_spacing = vec2(10., 10.);
             for row in rows { ui.horizontal(|ui| for p in shown.iter().skip(row * cols).take(cols) { self.tile(ui, p, size); }); }
