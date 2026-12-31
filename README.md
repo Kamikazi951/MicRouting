@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/icon.png" width="112" alt="MicRouting icon"></p>
 <h1 align="center">MicRouting</h1>
 <p align="center">Your mic, your apps and your sounds, mixed into one virtual mic with wires you can see.<br>
-A light Windows audio router, soundboard and voice changer for Discord, games and calls. <b>About 4 MB of RAM</b> while it works in the background.</p>
+A light Windows audio router, soundboard and voice changer for Discord, games and calls. <b>About 8 MB of RAM</b> while it works in the background.</p>
 
 ![The Routing page: a mic, Chrome, a soundboard and Discord wired to a virtual mic, headphones and a recorder](docs/screens/1-routing.png)
 
@@ -55,17 +55,14 @@ The pictures use a test signal and sample names.
 
 ## How light is it?
 
-Measured on 26 December 2026 with version 0.1.0, on a Ryzen 9 5950X (32 threads), Windows 11, with the mic running and all the default filters on.
+Measured on 31 December 2026 with version 0.6.0, after about 20 hours of running, on a Ryzen 9 5950X (32 threads), Windows 11. The open window was measured on 26 December 2026 with version 0.1.0 and not again since.
 
 | State | RAM | CPU |
 |---|---|---|
-| Started with Windows, no window | **3–4 MB** | 0.1–0.3 % of the PC |
+| In the background, no window | **about 8 MB** | 0.3 % of the PC |
 | Window open | **about 100 MB** | 0.1–0.3 % of the PC |
-| Window closed again | **3–4 MB** | 0.1–0.3 % of the PC |
 
-Version 0.2.0 brings a stronger noise filter. Measured alone, on test sound, it needs about 0.6 MB of RAM and 6 % of one core. The table has not been measured again yet.
-
-RAM is what Task Manager shows (private working set). CPU is about 3 to 9 % of one core; on a PC with fewer cores its share of the whole PC is larger. Most of the memory of the open window belongs to the graphics driver. After the window closes, Windows takes back what is no longer used; the program still has about 100 MB reserved, which does not sit in your RAM.
+RAM is what Task Manager shows (private working set). CPU is about 3 to 10 % of one core; on a PC with fewer cores its share of the whole PC is larger. Most of the memory of the open window belongs to the graphics driver. After the window closes, Windows takes back what is no longer used; the program still has about 100 MB reserved, which does not sit in your RAM.
 
 **Compare it yourself.** Numbers from different PCs cannot be compared fairly, so this page does not claim to be "X times lighter" than another program. Open MicRouting and the program you use now, then run this in PowerShell:
 
