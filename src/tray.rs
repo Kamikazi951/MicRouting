@@ -1,7 +1,7 @@
 //! Life beside the clock: the window can go away while the mic keeps working, and Windows can start us.
-use crate::fx::Effect;
+use crate::{fx::Effect, lang::t, tr};
 use std::{sync::{Mutex, atomic::{AtomicBool, Ordering::Relaxed}}, time::{Duration, Instant}};
-use windows::{Win32::{Foundation::{CloseHandle, ERROR_SUCCESS, WAIT_OBJECT_0, HWND, LPARAM, LRESULT, POINT, WPARAM}, System::{SystemInformation::GetTickCount, LibraryLoader::GetModuleHandleW, Threading::{GetCurrentThreadId, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject}, Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW}}, UI::{Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyNameTextW, HOT_KEY_MODIFIERS, MAPVK_VK_TO_VSC_EX, MOD_NOREPEAT, MapVirtualKeyW, RegisterHotKey, UnregisterHotKey}, Shell::{NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW}, WindowsAndMessaging::*}}, core::{PCWSTR, w}};
+use windows::{Win32::{Foundation::{CloseHandle, ERROR_SUCCESS, WAIT_OBJECT_0, HWND, LPARAM, LRESULT, POINT, WPARAM}, System::{SystemInformation::GetTickCount, LibraryLoader::GetModuleHandleW, Threading::{GetCurrentThreadId, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject}, Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW}}, UI::{Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyNameTextW, HOT_KEY_MODIFIERS, MAPVK_VK_TO_VSC_EX, MOD_NOREPEAT, MapVirtualKeyW, RegisterHotKey, UnregisterHotKey}, Shell::{NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW}, WindowsAndMessaging::*}}, core::{HSTRING, PCWSTR, w}};
 
 const CLICK: u32 = WM_APP + 1;
 /// From a command: do this (a `Choice`, when it was sent, and its number), which gives a ticket; or tell how that ticket ended and what is true now.
@@ -23,10 +23,12 @@ const CHOICES: [Choice; 12] = [Choice::StopRecording, Choice::StopSounds, Choice
 #[derive(Clone, Default, PartialEq)]
 pub struct State { pub tip: String, pub recording: bool, pub sounds: bool, pub effect: Effect, pub muted: Option<bool>,
     /// A voice program listens to the real mic, which our mute cannot reach.
-    pub real_mic: bool, pub presets: Vec<String>, pub preset: String,
+    pub real_mic: bool,
+    /// A program that is talked to alone listens now: friends do not hear the user.
+    pub private: bool, pub presets: Vec<String>, pub preset: String,
     /// A newer version that can be installed now.
     pub update: Option<String> }
-static STATE: Mutex<State> = Mutex::new(State { tip: String::new(), recording: false, sounds: false, effect: Effect::Normal, muted: None, real_mic: false, presets: vec![], preset: String::new(), update: None });
+static STATE: Mutex<State> = Mutex::new(State { tip: String::new(), recording: false, sounds: false, effect: Effect::Normal, muted: None, real_mic: false, private: false, presets: vec![], preset: String::new(), update: None });
 /// A command also carries its ticket and when it was sent: too old, and nobody waits for it any more.
 static CHOSEN: Mutex<Vec<(Choice, usize, Option<(usize, u32)>)>> = Mutex::new(vec![]);
 /// The last tickets and how they ended: 0 done, or a `No`.
@@ -43,6 +45,7 @@ pub enum No { Off, Missing, Busy }
 /// Something was asked and `STATE` does not show its result yet.
 static PENDING: AtomicBool = AtomicBool::new(false);
 static QUITTING: AtomicBool = AtomicBool::new(false);
+static PC_ENDS: AtomicBool = AtomicBool::new(false);
 static SHOWN: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(false);
 static FINISHED: AtomicBool = AtomicBool::new(false);
@@ -51,6 +54,8 @@ static TASKBAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new
 
 /// True once the user chose Quit: only then does closing the window end the program.
 pub fn quitting() -> bool { QUITTING.load(Relaxed) }
+/// The PC shuts down, or the user signs out.
+pub fn pc_ends() -> bool { PC_ENDS.load(Relaxed) }
 /// Without our icon there would be no way back to a closed window.
 pub fn ready() -> bool { SHOWN.load(Relaxed) }
 
@@ -218,14 +223,14 @@ pub fn key_name(mods: u32, key: u32) -> String {
     let mut b = [0; 40];
     // SAFETY: the buffer is given with its length.
     let n = unsafe { let c = MapVirtualKeyW(key, MAPVK_VK_TO_VSC_EX); GetKeyNameTextW((((c & 0xff) << 16) | (((c >> 8 & 0xff == 0xe0) as u32) << 24)) as i32, &mut b) };
-    s + &if n > 0 { String::from_utf16_lossy(&b[..n as usize]) } else { format!("Key {key}") }
+    s + &if n > 0 { String::from_utf16_lossy(&b[..n as usize]) } else { tr!("Key {}", key) }
 }
 /// Why this key cannot be used, if so. A letter alone could no longer be typed anywhere.
 pub fn key_refused(mods: u32, key: u32) -> Option<&'static str> {
-    if key == 0x7b { return Some("Windows keeps F12 for itself. Choose another key."); }
-    if mods & 1 != 0 && matches!(key, 0x09 | 0x73) { return Some("Windows needs this key. Choose another one."); } // Alt+Tab, Alt+F4
+    if key == 0x7b { return Some(t("Windows keeps F12 for itself. Choose another key.")); }
+    if mods & 1 != 0 && matches!(key, 0x09 | 0x73) { return Some(t("Windows needs this key. Choose another one.")); } // Alt+Tab, Alt+F4
     let special = matches!(key, 0x13 | 0x2d | 0x60..=0x87 | 0x91 | 0xa6..=0xb7);
-    (mods & !4 == 0 && !special).then_some("Hold Ctrl or Alt with it, or you could not type that key any more.")
+    (mods & !4 == 0 && !special).then_some(t("Hold Ctrl or Alt with it, or you could not type that key any more."))
 }
 
 unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -235,19 +240,19 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
             CLICK if lp.0 as u32 == WM_LBUTTONUP => show(),
             CLICK if lp.0 as u32 == WM_RBUTTONUP => if let Ok(m) = CreatePopupMenu() {
                 let s = STATE.lock().unwrap().clone();
-                let lines = [(s.recording, Choice::StopRecording, w!("Stop and save recording")), (s.sounds, Choice::StopSounds, w!("Stop all sounds")), (s.effect != Effect::Normal, Choice::NormalVoice, w!("Back to normal voice")),
-                    (s.muted == Some(false), Choice::MuteOn, w!("Mute my mic")), (s.muted == Some(true), Choice::MuteOff, w!("Unmute my mic"))];
-                for (_, c, t) in lines.into_iter().filter(|l| l.0) { let _ = AppendMenuW(m, MF_STRING, c as usize, t); }
+                let lines = [(s.recording, Choice::StopRecording, t("Stop and save recording")), (s.sounds, Choice::StopSounds, t("Stop all sounds")), (s.effect != Effect::Normal, Choice::NormalVoice, t("Back to normal voice")),
+                    (s.muted == Some(false), Choice::MuteOn, t("Mute my mic")), (s.muted == Some(true), Choice::MuteOff, t("Unmute my mic"))];
+                for (_, c, t) in lines.into_iter().filter(|l| l.0) { let _ = AppendMenuW(m, MF_STRING, c as usize, &HSTRING::from(t)); }
                 let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-                for (i, n) in s.presets.iter().enumerate() { let t: Vec<u16> = format!("Preset: {n}\0").encode_utf16().collect(); let _ = AppendMenuW(m, if *n == s.preset { MF_STRING | MF_CHECKED } else { MF_STRING }, PRESETS + i, PCWSTR(t.as_ptr())); }
+                for (i, n) in s.presets.iter().enumerate() { let t: Vec<u16> = (tr!("Preset: {}", n) + "\0").encode_utf16().collect(); let _ = AppendMenuW(m, if *n == s.preset { MF_STRING | MF_CHECKED } else { MF_STRING }, PRESETS + i, PCWSTR(t.as_ptr())); }
                 if !s.presets.is_empty() { let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()); }
-                if let Some(v) = &s.update { let _ = AppendMenuW(m, MF_STRING, Choice::Update as usize, &windows::core::HSTRING::from(format!("Update to {v} (your mic stops for a moment)"))); }
-                let _ = AppendMenuW(m, MF_STRING, OPEN, w!("Open MicRouting"));
-                let _ = AppendMenuW(m, MF_STRING, QUIT, w!("Quit (your virtual mic goes silent)"));
+                if let Some(v) = &s.update { let _ = AppendMenuW(m, MF_STRING, Choice::Update as usize, &HSTRING::from(tr!("Update to {} (your mic stops for a moment)", v))); }
+                let _ = AppendMenuW(m, MF_STRING, OPEN, &HSTRING::from(t("Open MicRouting")));
+                let _ = AppendMenuW(m, MF_STRING, QUIT, &HSTRING::from(t("Quit (your virtual mic goes silent)")));
                 let mut p = POINT::default();
                 let _ = GetCursorPos(&mut p);
                 let _ = SetForegroundWindow(h); // or the menu would not close on a click elsewhere
-                let _ = TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, None, h, None);
+                let _ = TrackPopupMenu(m, if crate::lang::rtl() { TPM_RIGHTBUTTON | TPM_LAYOUTRTL } else { TPM_RIGHTBUTTON }, p.x, p.y, None, h, None);
                 let _ = DestroyMenu(m);
             },
             WM_COMMAND if wp.0 & 0xffff == OPEN => show(),
@@ -260,11 +265,11 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                 let s = STATE.lock().unwrap();
                 return LRESULT(bits(&s) | ((ended as isize) << 8));
             }
-            LOOK => { let s = STATE.lock().unwrap(); return LRESULT(bits(&s) | 1 << 16); }
+            LOOK => { let s = STATE.lock().unwrap(); return LRESULT(bits(&s) | 1 << 16 | (s.private as isize) << 17 | (s.presets.iter().position(|p| *p == s.preset).map_or(0, |i| i as isize + 1) << 18)); }
             REKEY => rekey(h),
             WM_HOTKEY => { let k = KEYS.lock().unwrap().get(wp.0).copied(); if let Some((_, _, c, i)) = k { choose(c, i, None); } }
             // Windows ends us as soon as this returns: first save, and give programs their real mic back. It waits five seconds at most.
-            WM_ENDSESSION if wp.0 != 0 => { quit(); for _ in 0..45 { if FINISHED.load(Relaxed) { break; } std::thread::sleep(std::time::Duration::from_millis(100)); } }
+            WM_ENDSESSION if wp.0 != 0 => { PC_ENDS.store(true, Relaxed); quit(); for _ in 0..45 { if FINISHED.load(Relaxed) { break; } std::thread::sleep(std::time::Duration::from_millis(100)); } }
             WM_TIMER => add(h),
             m if m != 0 && m == TASKBAR.load(Relaxed) => add(h), // Explorer started, or restarted
             _ => return DefWindowProcW(h, msg, wp, lp),

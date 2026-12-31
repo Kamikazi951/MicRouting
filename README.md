@@ -1,54 +1,68 @@
 <p align="center"><img src="assets/icon.png" width="112" alt="MicRouting icon"></p>
 <h1 align="center">MicRouting</h1>
 <p align="center">Your mic, your apps and your sounds, mixed into one virtual mic with wires you can see.<br>
-A light Windows audio router, soundboard and voice changer for Discord, games and calls. <b>About 8 MB of RAM</b> while it works in the background.</p>
+A free soundboard, real-time voice changer, noise removal and audio mixer for Discord, games and streams on Windows. <b>About 8 MB of RAM</b> while it works in the background.</p>
 
-![The Routing page: a mic, Chrome, a soundboard and Discord wired to a virtual mic, headphones and a recorder](docs/screens/1-routing.png)
+<p align="center"><a href="https://kamikazi951.github.io/MicRouting/"><img src="docs/film.webp" width="100%" alt="A 38-second film: background noise switched off, a mic, music and sounds wired to Discord, a private talk with Claude Code, 12 languages, voice effects, the soundboard and the mute key"></a></p>
+
+<p align="center">
+<a href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting-Setup.exe"><img src="docs/download.svg" height="56" alt="Download for Windows"></a>
+<a href="https://kamikazi951.github.io/MicRouting/"><img src="docs/watch.svg" height="56" alt="Watch with sound"></a>
+<a href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting.streamDeckPlugin"><img src="docs/plugin.svg" height="56" alt="Stream Deck plugin"></a>
+</p>
+
+<p align="center">The first button downloads the newest installer directly. New here? <a href="#install">Four steps to set it up</a>.</p>
 
 > **Early version.** Tested on one Windows 11 PC so far.
 
+## Who it is for
+
+- **Gamers.** Your team hears you, not your keyboard. Mute, play a sound or change your voice with a key, without leaving the game.
+- **Streamers.** OBS gets one mic with your clean voice, your soundboard and your music, each with its own volume. Music can go down by itself while you talk, a soft beep tells you when you talk while muted, and a small plugin puts mute, sounds, voices and presets on your Stream Deck. [How to set it up in OBS](#streaming-with-obs)
+- **Discord friends.** Play music through your mic on Discord, from Spotify, a browser or any player, without a bot. You set how loud it is for them.
+- **People who talk to an AI.** Dictate to Claude Code, Codex or ChatGPT during a call, and your friends do not hear that part.
+- **Calls and recordings.** A clear voice on WhatsApp, Zoom and Teams, and a recorder that keeps your friends, your mic or one app.
+
+If you know Voicemeeter or Voicemod: MicRouting does the part of both that most people need, in one small open-source app. Voicemeeter has more inputs and outputs, and Voicemod has many more voices.
+
 ## What it does
 
-- **Routing.** Drag a wire from your mic or any app to the virtual mic. Click a wire to switch it off. Arrows move only when sound really passes.
+- **Routing.** Drag a wire from your mic or any app to the virtual mic. Click that wire to switch it off. Moving arrows show where sound passes.
+- **One card, one job.** A program that plays, such as Spotify or a game, has one wire out, to your friends. A program that hears you, such as Discord, WhatsApp or ChatGPT, has one wire in. The wires go around the cards, so you see where each sound really comes from.
+- **Talk in private.** Click *Talk in private* and choose Claude Code, Codex, ChatGPT or WhatsApp. While it listens to you, your friends on Discord do not hear you; when it stops, they hear you again. The switch *Friends hear me too* on its card gives it what your friends hear instead. If you added the program another way, check that this switch is off. MicRouting sets the right mic when the program follows the Windows default.
+- **Silence with one click.** Switch off *It hears me* on Discord's card and the virtual mic goes silent for every program that uses it, until you switch it on again.
 - **Presets.** Save your wires, volumes and voice as a button with an icon, then switch with one click. Your mic keeps running while you switch.
-- **Voice filters.** [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) removes keyboard, fan and the sound of touching the mic, also while you talk. More filters for breath, rumble and room echo. Everything runs on your PC.
-- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity, air and warmth. A drawing shows what each choice does. **Auto volume** works like an auto limiter that also goes up: it raises you when you are quiet, holds you back when you shout, and shows by how much. In a test, a sudden scream 20 dB louder than normal talk came out only 4 dB louder.
-- **Voice effects.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
-- **Soundboard.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
+- **Noise removal.** [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) removes keyboard, fan and the sound of touching the mic, also while you talk. More filters for breath, rumble and room echo. Everything runs on your PC.
+- **Tone.** One click for a radio host, warm, clear or bright voice, or your own bass, body, clarity, air and warmth. A drawing shows what each choice does. **Auto volume** works like an auto limiter that also goes up: it raises you when you are quiet, holds you back when you shout, and shows by how much. In a test with a tone, a sudden jump of 20 dB came out only about 4 dB louder.
+- **Real-time voice changer.** Deep, Monster, High, Chipmunk, Robot, Alien, Radio, Echo.
+- **Soundboard for Discord, games and streams.** Point it at a folder; every MP3, WAV, FLAC, M4A (AAC) or OGG (Vorbis) file becomes a button.
 - **Hotkeys.** One key to mute, record, switch a preset, change your voice or play a sound. They work while another program is in front, also in most games.
-- **Tells you when you talk while muted**, with a soft beep only you hear.
+- **Tells you when you talk while muted** in MicRouting, with a soft beep in your headphones. Your friends do not hear it.
 - **Save the last 30 seconds.** Something funny just happened? Press a key and it becomes a file. Off until you switch it on in **Recorder**.
 - **Music makes room for your voice.** Choose *Lower it while I talk* in the menu of an app or the soundboard, and friends hear it more quietly while you speak.
 - **A first check** with four lines that turn green: the virtual mic, your voice, your PC's sound, and Discord.
-- **Before and after video.** One click makes a 10-second video of your voice without and with MicRouting, ready to post.
+- **Before and after video.** Talk for five seconds, click *Save as a video*, and you get a 10-second clip of your voice without and with MicRouting, ready to post.
 - **Stream Deck and OpenDeck.** One small plugin for both, with buttons that show when you are muted. [How to add it](#buttons-on-a-stream-deck-or-opendeck)
 - **OBS.** Nothing to install. [How to set it up](#streaming-with-obs)
-- **Recorder.** Record your friends, your mic or a single app. Choose the folder and the quality.
+- **Recorder.** Record your friends, your mic or a single app. Choose who is in the file, the folder and the quality.
 - **Hear yourself** live, or record five seconds and compare before and after. Only you hear it.
 - **Updates with one click.** When it starts and then every six hours, it asks GitHub for a newer version and shows an **Update** button. The download is checked, installed, and MicRouting opens again.
+- **Twelve languages:** English, العربية (the whole window reads from right to left), Français, Español, Português, Deutsch, Italiano, Türkçe, Русский, 中文, 日本語, 한국어. It follows Windows, and you can change it in **Settings**.
 - **Stays out of the way.** Close the window and it keeps working beside the clock. It can start with Windows.
-
-| Filters | Tone |
-|---|---|
-| ![Voice filters](docs/screens/2-clean-voice.png) | ![Tone, with a radio host voice](docs/screens/7-tone.png) |
-| **Effects** | **Soundboard** |
-| ![Voice effects](docs/screens/5-effects.png) | ![Soundboard](docs/screens/6-soundboard.png) |
-| **Recorder** | **Hotkeys and decks** |
-| ![Recorder](docs/screens/3-recorder.png) | ![Settings](docs/screens/4-settings.png) |
 
 **Save as a video** makes a clip like this one, with the sound:
 
 ![A video frame: loud bars before, silence between the words after](docs/screens/8-video.png)
 
-The pictures use a test signal and sample names.
+The window in the film is a drawing of the real one. The pictures use a test signal and sample names.
 
 ## It watches the small things
 
-- **One button mutes your mic** in every program that uses the virtual mic, and in recordings. Discord's own mute stops only Discord.
+- **One button mutes your mic** in every program that uses the virtual mic, and in recordings. Discord's own mute stops only Discord. A program you talk to in private uses your real mic, so this mute does not reach it.
 - **It tells you when a voice app still uses your real mic**, where filters, effects and that mute cannot reach.
 - **Testing your voice is private.** While you listen to yourself or record a test, nothing goes to the virtual mic.
 - **It tells you when your mic is gone.** Voice apps cannot notice that the virtual mic went silent; MicRouting can.
-- **It warns you when Windows sends all your PC's sound to your friends**, which often happens right after installing VB-CABLE, and fixes it with one click.
+- **It warns you when Windows sends all your PC's sound to your friends**, which often happens right after installing VB-CABLE, and lets you choose your headphones again right there.
 - **A browser wired to your friends is switched off at the next start**, so a private tab is never shared by surprise.
 - **Your real mic comes back** as the Windows default when you quit MicRouting or shut down the PC.
 - **The recorder says who is in the file** and who is not.
@@ -93,7 +107,11 @@ One plugin works in both programs. It is a separate small file, so MicRouting st
 2. **Stream Deck**: open the file. **OpenDeck**: go to *Plugins*, then *Install from file*, and choose it.
 3. Drag a MicRouting button onto a key: *Mute my mic*, *Record*, *Save last 30 s*, *Preset*, *Voice effect*, *Play a sound* or *Stop sounds*. For a preset, voice or sound, choose its name below.
 
-The mute key turns red while you are muted. "Real mic" on it means a voice app still listens to your real mic, where this mute cannot reach. "Off" means MicRouting is not running. The plugin needs MicRouting 0.5.0 or newer on Windows (0.6.0 for *Save last 30 s*), and has not been tested on a real Stream Deck yet.
+A preset key shows the icon you gave that preset in MicRouting, and follows you when you change it. The preset you are using is lit. To use a picture of your own on a key, tick *Keep my own picture* below its name.
+
+The mute key turns red while you are muted, and green with a lock while you talk in private. "Real mic" on it, in yellow, means a voice app still listens to your real mic, where this mute cannot reach. "Off" means MicRouting is not running.
+
+The plugin needs MicRouting 0.5.0 or newer on Windows (0.6.0 for *Save last 30 s*, 0.7.0 for the lit preset and the green key). It has not been tested on a real Stream Deck yet.
 
 **Without the plugin**, any program that can run a command works too. **Settings** copies the command for you:
 
@@ -122,8 +140,8 @@ The virtual mic is one source in OBS. If you want music on its own track, wire o
 ## Install
 
 1. **Install [VB-CABLE](https://vb-audio.com/Cable/)**, the free virtual mic by VB-Audio, and restart the PC. MicRouting needs it and does not include it.
-2. Download `MicRouting-Setup` from [Releases](../../releases) and open it. It installs for your user only and never asks for administrator rights.
-3. Windows may say **"Windows protected your PC"**, because the installer has no paid signature yet. If you downloaded it from this page, choose *More info*, then *Run anyway*. You can check the file against `SHA256SUMS.txt` with `Get-FileHash`.
+2. [Download MicRouting](https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting-Setup.exe) and open the file. It installs for your user only and never asks for administrator rights.
+3. Your browser may hold the file back first: in Edge, click the three dots beside it, then *Keep*. Windows may say **"Windows protected your PC"**, because the installer has no paid signature yet. If you downloaded it from this page, choose *More info*, then *Run anyway*. You can check the file against `SHA256SUMS.txt` with `Get-FileHash`.
 4. Open MicRouting. The first time, **Get ready** shows what is still missing and helps you fix it. You can open it again with **Check my setup** in **Settings**.
 
 ![Get ready: four checks, three green and one still red](docs/screens/9-get-ready.png)
@@ -144,6 +162,7 @@ Works on 64-bit Windows 11. Windows 10 (2004 or newer) should work but has not b
 - An app's sound is copied, not moved: you keep hearing it as before.
 - Known voice apps, such as Discord, Zoom and Teams, can go to the recorder but never to the virtual mic, so friends never hear themselves.
 - Some protected programs do not let Windows share their sound.
+- A program that was closed when you quit or uninstalled MicRouting may keep the virtual mic. Before you uninstall, open it and remove its card, or reset it in Windows: Settings, Sound, Volume mixer.
 - Settings are in `%APPDATA%\MicRouting`. Uninstalling leaves them and your recordings in place.
 
 ## Build it from source
@@ -173,4 +192,4 @@ The installer is made by [GitHub Actions](.github/workflows/release.yml) from a 
 
 ## Licence
 
-MicRouting is under the [MIT licence](LICENSE). Its libraries are listed in [THIRD-PARTY.md](THIRD-PARTY.md), with their full licence texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). VB-CABLE is a separate product by [VB-Audio](https://vb-audio.com/Cable/), which is donationware. MicRouting is not connected to VB-Audio or Discord.
+MicRouting is under the [MIT licence](LICENSE). Its libraries are listed in [THIRD-PARTY.md](THIRD-PARTY.md), with their full licence texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). VB-CABLE is a separate product by [VB-Audio](https://vb-audio.com/Cable/), which is donationware. MicRouting is not connected to VB-Audio, Voicemod, Discord or any other company named here.

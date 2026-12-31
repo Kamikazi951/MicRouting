@@ -56,18 +56,18 @@ impl App {
                     let r = tile(ui, icon, n, on, !one_click && !on && self.picked_preset == *n);
                     if r.gained_focus() || on && shown != *n { r.scroll_to_me(None); }
                     if on && changed { ui.painter().circle_filled(r.rect.right_top() + vec2(-12., 12.), 4., BG); }
-                    let r = r.on_hover_text(match (on, changed) { (true, true) => format!("{n} is in use, with changes. Click to go back to how it was saved. Right-click for more."), (true, false) => format!("{n} is in use. Right-click to edit it."), _ if one_click => format!("Switch to {n}. Right-click to edit it."), _ => format!("Pick {n}. Right-click to edit it.") });
+                    let r = r.on_hover_text(match (on, changed) { (true, true) => tr!("{} is in use, with changes. Click to go back to how it was saved. Right-click for more.", n), (true, false) => tr!("{} is in use. Right-click to edit it.", n), _ if one_click => tr!("Switch to {}. Right-click to edit it.", n), _ => tr!("Pick {}. Right-click to edit it.", n) });
                     if r.clicked() { if one_click { switch = Some(n.clone()); } else { self.picked_preset = n.clone(); } }
-                    r.context_menu(|ui| self.preset_menu(ui, n));
+                    egui::Popup::context_menu(&r).style(menu_style).show(|ui| self.preset_menu(ui, n));
                 }
             })); }
-            add = tile(ui, ph::PLUS, "New preset", false, false).on_hover_text("Keep the wires, volumes and voice you have now.").clicked();
-            if tiles.is_empty() { ui.add_space(8.); ui.label(dim("Save the wires, volumes and voice you have now.\nThen bring them back with one click.")); }
+            add = tile(ui, ph::PLUS, t("New preset"), false, false).on_hover_text(t("Keep the wires, volumes and voice you have now.")).clicked();
+            if tiles.is_empty() { ui.add_space(8.); ui.label(dim(t("Save the wires, volumes and voice you have now. Then bring them back with one click."))); }
             ui.add_space((right - ui.cursor().left()).max(0.));
             if !one_click && !waiting && !tiles.is_empty() { ui.add_space(136.); }
-            if waiting && ui.add(primary(format!("{}  Set as active", ph::CHECK)).min_size(vec2(130., TILE.y)).corner_radius(13)).clicked() { switch = Some(self.picked_preset.clone()); }
-            if changed { save = tile_of(ui, vec2(74., TILE.y), ph::FLOPPY_DISK, "Save", false, false).on_hover_text(format!("Keep what you changed in {}.", self.graph.preset)).clicked(); }
-            if undo && tile_of(ui, vec2(74., TILE.y), ph::ARROW_COUNTER_CLOCKWISE, "Undo", false, false).on_hover_text(match self.back.last() { Some((Back::Deleted(_, p, _), _)) => format!("Bring back the preset {}.", p.name), Some((Back::Saved(p, _), _)) => format!("Bring back {} as it was saved before.", p.name), _ => "Bring back what you had before.".into() }).clicked() { bring_back = true; }
+            if waiting && ui.add(primary(tr!("{}  Set as active", ph::CHECK)).min_size(vec2(130., TILE.y)).corner_radius(13)).clicked() { switch = Some(self.picked_preset.clone()); }
+            if changed { save = tile_of(ui, vec2(74., TILE.y), ph::FLOPPY_DISK, t("Save"), false, false).on_hover_text(tr!("Keep what you changed in {}.", self.graph.preset)).clicked(); }
+            if undo && tile_of(ui, vec2(74., TILE.y), ph::ARROW_COUNTER_CLOCKWISE, t("Undo"), false, false).on_hover_text(match self.back.last() { Some((Back::Deleted(_, p, _), _)) => tr!("Bring back the preset {}.", p.name), Some((Back::Saved(p, _), _)) => tr!("Bring back {} as it was saved before.", p.name), _ => t("Bring back what you had before.").into() }).clicked() { bring_back = true; }
         }));
         ui.add_space(8.);
         if add { self.editing = Some(Edit { was: None, name: String::new(), icon: ICONS[0].0.into() }); }
@@ -80,17 +80,17 @@ impl App {
         self.graph.save_preset(n);
         self.picked_preset.clear();
         self.changed();
-        self.say(format!("Saved in {n}."));
+        self.say(tr!("Saved in {}.", n));
     }
     fn preset_menu(&mut self, ui: &mut egui::Ui, n: &str) {
-        if ui.button(format!("{}  Name and icon", ph::PENCIL_SIMPLE)).clicked() {
+        if ui.button(tr!("{}  Name and icon", ph::PENCIL_SIMPLE)).clicked() {
             let icon = self.graph.presets.iter().find(|p| p.name == n).map(|p| p.icon.clone()).unwrap_or_default();
             self.editing = Some(Edit { was: Some(n.into()), name: n.into(), icon });
             ui.close();
         }
-        if ui.button(format!("{}  Save what I have now here", ph::FLOPPY_DISK)).clicked() { self.save_as(n); ui.close(); }
-        if ui.button(format!("{}  Copy for Stream Deck", ph::COPY)).on_hover_text("Settings explains where to paste it.").clicked() { ui.ctx().copy_text(command::line(&format!("--preset {n}"))); self.say("Copied. Now paste it in your deck."); ui.close(); }
-        if ui.button(format!("{}  Delete", ph::TRASH_SIMPLE)).clicked() {
+        if ui.button(tr!("{}  Save what I have now here", ph::FLOPPY_DISK)).clicked() { self.save_as(n); ui.close(); }
+        if ui.button(tr!("{}  Copy for Stream Deck", ph::COPY)).on_hover_text(t("Settings explains where to paste it.")).clicked() { ui.ctx().copy_text(command::line(&format!("--preset {n}"))); self.say(t("Copied. Now paste it in your deck.")); ui.close(); }
+        if ui.button(tr!("{}  Delete", ph::TRASH_SIMPLE)).clicked() {
             self.delete_preset(n);
             ui.close();
         }
@@ -105,12 +105,12 @@ impl App {
     pub(super) fn preset_window(&mut self, ctx: &egui::Context) {
         let Some(mut e) = self.editing.take() else { return };
         let (mut open, mut done) = (true, false);
-        egui::Window::new(if e.was.is_some() { "Name and icon" } else { "New preset" }).title_bar(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([344., 260.]).show(ctx, |ui| {
+        egui::Window::new(if e.was.is_some() { t("Name and icon") } else { t("New preset") }).title_bar(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([344., 260.]).show(ctx, |ui| {
             ui.set_width(344.);
-            ui.label(bold(if e.was.is_some() { "Name and icon" } else { "New preset" }, 18.));
-            ui.label(dim(if e.was.is_some() { "The setup inside it stays as it is." } else { "Keeps your wires, volumes and voice as they are now." }));
+            ui.label(bold(if e.was.is_some() { t("Name and icon") } else { t("New preset") }, 18.));
+            ui.label(dim(if e.was.is_some() { t("The setup inside it stays as it is.") } else { t("Keeps your wires, volumes and voice as they are now.") }));
             ui.add_space(6.);
-            let r = ui.add(TextEdit::singleline(&mut e.name).id(Id::unique("preset name")).hint_text("Name, like Gaming").desired_width(344.).char_limit(LONGEST).margin(vec2(12., 10.)));
+            let r = ui.add(TextEdit::singleline(&mut e.name).id(Id::unique("preset name")).hint_text(t("Name, like Gaming")).desired_width(344.).char_limit(LONGEST).margin(vec2(12., 10.)));
             if ui.memory(|m| m.focused().is_none()) && !r.lost_focus() { r.request_focus(); }
             done = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             ui.add_space(6.);
@@ -122,8 +122,8 @@ impl App {
             }); }
             ui.add_space(8.);
             ui.horizontal(|ui| {
-                if ui.add_sized([100., 40.], Button::new("Cancel").corner_radius(12)).clicked() { open = false; }
-                ui.add_enabled_ui(!clean(&e.name).is_empty(), |ui| if ui.add_sized([238., 40.], primary(if e.was.is_some() { "Done" } else { "Save preset" }).corner_radius(12)).clicked() { done = true; });
+                if ui.add_sized([100., 40.], Button::new(t("Cancel")).corner_radius(12)).clicked() { open = false; }
+                ui.add_enabled_ui(!clean(&e.name).is_empty(), |ui| if ui.add_sized([238., 40.], primary(if e.was.is_some() { t("Done") } else { t("Save preset") }).corner_radius(12)).clicked() { done = true; });
             });
         });
         if !open || ctx.input(|i| i.key_pressed(Key::Escape)) { return; }
@@ -134,7 +134,7 @@ impl App {
         let name = clean(&e.name);
         let taken = self.graph.presets.iter().any(|p| Some(&p.name) != e.was.as_ref() && p.name.to_lowercase() == name.to_lowercase());
         if name.is_empty() || taken {
-            if taken { self.say(format!("You already have a preset named {name}.")); }
+            if taken { self.say(tr!("You already have a preset named {}.", name)); }
             self.editing = Some(e);
             return;
         }
@@ -157,8 +157,12 @@ impl App {
         match self.back.pop() {
             Some((Back::Setup(mut p), _)) => {
                 if !known(&self.graph, &p.name) { p.name.clear(); } // renamed or deleted since
+                // A preset never ends a private talk, but the last one may have started it. One that the user started, or that runs now, stays private.
+                let made: Vec<String> = if self.talking().is_some() { vec![] } else { self.graph.presets.iter().filter(|q| q.name == self.graph.preset).flat_map(|q| &q.inputs).filter(|i| !i.cable).map(|i| i.exe.clone()).collect() };
                 self.graph.apply(&p);
-                self.warn_web("Your setup is back");
+                for i in p.inputs.iter().filter(|i| i.cable && i.on && made.iter().any(|e| same_file(e, &i.exe))) { let _ = self.graph.hear(&i.exe, &i.name, true); }
+                for e in made.iter().filter(|e| !p.inputs.iter().any(|i| same_file(e, &i.exe))) { self.graph.unhear(e); }
+                self.warn_web(t("Your setup is back"));
             }
             Some((Back::Deleted(i, mut p, used), _)) => {
                 while self.graph.presets.iter().any(|q| q.name.to_lowercase() == p.name.to_lowercase()) { p.name = format!("{} 2", p.name); } // a new one took its name
@@ -182,11 +186,12 @@ impl App {
         self.graph.apply(&p);
         self.list_sounds();
         self.changed();
-        self.warn_web(&format!("{name} is on"));
+        let title = tr!("{} on", name);
+        if let Some(why) = self.stuck() { self.notify(&title, &why); } else { self.warn_web(&title); }
     }
     fn warn_web(&mut self, title: &str) {
         let web = self.graph.sources.iter().any(|s| matches!(&s.kind, Kind::App { exe } if is_browser(exe)) && self.graph.gain(s.id, Output::Discord) > 0.);
-        if web { self.notify(title, "Friends hear every tab of your browser."); }
+        if web { self.notify(title, t("Friends hear every tab of your browser.")); }
     }
 }
 fn tile(ui: &mut egui::Ui, icon: &str, name: &str, on: bool, picked: bool) -> Response { tile_of(ui, TILE, icon, name, on, picked) }

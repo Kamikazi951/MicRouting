@@ -1,4 +1,5 @@
 //! The window: a sidebar, and one page at a time. Shared drawing pieces live here.
+mod rtl;
 mod presets;
 mod recorder;
 mod routing;
@@ -6,7 +7,7 @@ mod settings;
 mod setup;
 mod sounds;
 mod voice;
-use crate::{apps::Snapshot, command, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_voice_app, same_app}, icons, pick, soundboard, tray, update};
+use crate::{apps::Snapshot, command, engine::{Engine, device_names}, fx::Effect, graph::{Graph, Kind, Output, Quality, exe_name, is_browser, is_friends, is_voice_app, listens, same_app, same_file}, icons, pick, lang::{self, t}, soundboard, tr, tray, update};
 use eframe::egui::{self, Align, Align2, Button, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Key, Label, Layout, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, TextStyle, TextureHandle, UiBuilder, Vec2, pos2, vec2};
 use egui_phosphor::regular as ph;
 use std::{cell::RefCell, collections::HashMap, fs, path::{Path, PathBuf}, rc::Rc, sync::{Arc, atomic::Ordering::Relaxed, mpsc}, time::{Duration, Instant}};
@@ -36,9 +37,9 @@ pub const ICON: &[u8] = include_bytes!("../assets/icon.png");
 enum Page { Routing, Voice, Sounds, Recorder, Settings }
 /// Whether friends can hear the user's voice, first reason first.
 #[derive(Clone, Copy, PartialEq)]
-enum MicState { NoCable, RealMic, Muted, NoMic, Testing, NotSent, Sent }
+enum MicState { NoCable, RealMic, Muted, Private, NoMic, Testing, NotSent, Sent }
 impl MicState {
-    fn text(self) -> &'static str { match self { Self::NoCable => "Set up virtual mic", Self::RealMic => "Real mic is in use", Self::Muted => "You are muted", Self::NoMic => "Mic not working", Self::Testing => "Testing: nobody hears you", Self::NotSent => "Your mic is not sent", Self::Sent => "Your mic is on" } }
+    fn text(self) -> &'static str { match self { Self::NoCable => t("Set up virtual mic"), Self::RealMic => t("Real mic is in use"), Self::Muted => t("You are muted"), Self::Private => t("Talking in private"), Self::NoMic => t("Mic not working"), Self::Testing => t("Testing: nobody hears you"), Self::NotSent => t("Your mic is not sent"), Self::Sent => t("Your mic is on") } }
 }
 /// Notices someone who talks while muted: a second and a half of speech within four. Once for each time they mute.
 #[derive(Default)]
@@ -58,8 +59,13 @@ enum Pick { Sounds, Recordings }
 
 pub struct App {
     engine: Engine, graph: Graph, logo: Option<TextureHandle>, file: PathBuf, music: PathBuf, page: Page, snap: Arc<Snapshot>,
-    dirty: Option<Instant>, drag: Option<u32>, phase: f32, note: Option<(String, Instant)>,
-    adding: bool, search: String, rename: Option<(Id, String)>,
+    dirty: Option<Instant>, drag: Option<routing::End>, phase: f32, note: Option<(String, Instant)>,
+    /// The window that adds a program is open, and it adds one to talk to alone.
+    adding: bool, alone: bool,
+    /// The mic each running program was given, and the process it was given through.
+    own_mics: HashMap<String, (Vec<u32>, String)>,
+    /// Every wire the map has made room for.
+    known_wires: std::collections::HashSet<(Id, Id)>, search: String, rename: Option<(Id, String)>,
     icons: HashMap<String, Option<TextureHandle>>, icon_budget: u8,
     src_level: HashMap<u32, f32>, out_level: [f32; 3], mic_level: [f32; 2],
     mics: Vec<String>, phones: Vec<String>, takes: Vec<recorder::Take>, heard: Instant,
@@ -96,7 +102,8 @@ impl App {
         engine.sync(&graph);
         if graph.default_mic { engine.set_default_mic(true, String::new()); }
         settings::bind(&graph);
-        Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, search: String::new(), rename: None,
+        lang::set(&graph.language);
+        Self { snap: engine.apps.get(), engine, graph, logo: None, file, music, page: Page::Routing, dirty: None, drag: None, phase: 0., note: None, adding: false, alone: false, own_mics: Default::default(), known_wires: Default::default(), search: String::new(), rename: None,
             icons: HashMap::new(), icon_budget: 0, src_level: HashMap::new(), out_level: [0.; 3], mic_level: [0.; 2],
             mics: device_names(wasapi::Direction::Capture), phones: device_names(wasapi::Direction::Render), takes: vec![], heard: Instant::now(), mic_gone: None, mic_told: false, mic_name: String::new(), into_told: false, guess_told: false, minimized: false, picking: None, sounds: vec![], sound_search: String::new(), tab: voice::Tab::Filters, place: None, catching: None, video: None, sign: true, talk: Talk::default(), setup, part: 0, steps: false, last_clean: [1., 0.7, 0.6, 0.3, 0.7], editing: None, picked_preset: String::new(), back: vec![] }
     }
@@ -107,6 +114,7 @@ impl App {
     }
     fn dress(&mut self, ctx: &egui::Context) {
         ctx.set_fonts(fonts());
+        ctx.add_plugin(rtl::Mirror::default());
         ctx.set_theme(egui::Theme::Dark);
         ctx.all_styles_mut(|s| {
             for (k, size) in [(TextStyle::Small, 13.), (TextStyle::Body, 14.5), (TextStyle::Button, 14.5)] { s.text_styles.insert(k, FontId::proportional(size)); }
@@ -139,10 +147,11 @@ impl App {
     fn undress(&mut self) {
         self.stop_testing();
         self.catch(None);
+        self.alone = false;
         (self.adding, self.drag, self.rename, self.logo, self.minimized, self.editing) = (false, None, None, None, false, None);
         self.icons.clear();
-        if self.engine.recording().is_some() && !tray::quitting() { tray::tell("Still recording", "Right-click this icon to stop and save."); }
-        else if !self.graph.told_tray && !tray::quitting() && tray::ready() { self.graph.told_tray = true; tray::tell("MicRouting is still working", "Your mic goes on. Click this icon to open the window, right-click it to quit."); }
+        if self.engine.recording().is_some() && !tray::quitting() { tray::tell(t("Still recording"), t("Right-click this icon to stop and save.")); }
+        else if !self.graph.told_tray && !tray::quitting() && tray::ready() { self.graph.told_tray = true; tray::tell(t("MicRouting is still working"), t("Your mic goes on. Click this icon to open the window, right-click it to quit.")); }
         self.dirty = None;
         let _ = self.graph.save(&self.file);
     }
@@ -159,13 +168,18 @@ impl App {
         self.graph.default_mic = on;
         self.engine.set_default_mic(on, self.real_mic());
         self.changed();
-        if on && !self.real_mic().is_empty() { self.say(format!("Every program now uses your virtual mic. Your real mic stays: {}.", self.real_mic())); }
+        if on && !self.real_mic().is_empty() { self.say(tr!("Every program now uses your virtual mic. Your real mic stays: {}.", self.real_mic())); }
     }
     pub fn finish(&mut self) {
         // With us gone the virtual mic is silent, so programs that use the default get the real mic back.
         let sh = &self.engine.shared;
         self.graph.default_mic = sh.is_default.load(Relaxed) || sh.is_default_for_calls.load(Relaxed);
         if self.graph.default_mic { if !self.mic_guessed() { self.pin_mic(); } let _ = self.engine.set_default_mic(false, self.real_mic()).join(); }
+        // shortcut: only for programs that are open; one that is closed now stays silent until MicRouting runs again.
+        // When the PC shuts down and we start with it again, they keep it: Discord may open its mic before we see it.
+        let back = tray::pc_ends() && tray::starts_with_windows();
+        let gone: Vec<_> = self.snap.apps.iter().filter(|a| !back && self.own_mics.get(&a.exe).is_some_and(|m| !m.1.is_empty())).map(|a| self.engine.own_mic(a.own.clone(), None)).collect();
+        for t in gone { let _ = t.join(); }
         let _ = self.graph.save(&self.file);
         self.engine.stop_recording();
         tray::stop();
@@ -177,11 +191,59 @@ impl App {
         let Some(m) = self.graph.mic() else { return MicState::NotSent };
         if !self.engine.shared.cable.load(Relaxed) { MicState::NoCable }
         else if !self.snap.missing_out.is_empty() { MicState::RealMic } // our mute and our tests do not reach that program
-        else if !m.on { MicState::Muted }
+        else if !m.on { if self.unmuted().is_some() { MicState::RealMic } else { MicState::Muted } }
+        else if self.talking().is_some() { MicState::Private }
         else if !self.mic_live() { MicState::NoMic }
         else if self.engine.testing { MicState::Testing }
         else if self.graph.gain(m.id, Output::Discord) == 0. { MicState::NotSent }
         else { MicState::Sent }
+    }
+    /// A program that has the real mic open now, so the mute here does not reach it.
+    fn unmuted(&self) -> Option<String> { self.snap.missing_out.first().cloned().or_else(|| self.on_real_mic("")) }
+    /// A program people talk in, other than `but`, that has the real mic open, such as a call in WhatsApp.
+    fn on_real_mic(&self, but: &str) -> Option<String> {
+        let u = self.snap.mic_users.iter().find(|u| !u.cable && !same_file(&u.exe, but) && (listens(&u.exe) || is_browser(&u.exe) || self.graph.input(&u.exe).is_some()))?;
+        Some(self.graph.input(&u.exe).map_or_else(|| crate::apps::nice_name(&u.exe), |i| i.name.clone()))
+    }
+    /// The program the user talks to alone right now.
+    fn talking(&self) -> Option<String> { self.engine.apps.talking.lock().unwrap().clone() }
+    /// Each program that hears the user gets its mic, once for each time it opens or the choice changes.
+    fn give_own_mics(&mut self) {
+        if self.graph.inputs.is_empty() { return; }
+        // A mic that is gone now is given when it is back, not another one instead.
+        let (snap, mic, sh) = (self.snap.clone(), if self.mic_live() { self.mic_in_use() } else { String::new() }, self.engine.shared.clone());
+        // With the virtual mic as the default for all, nothing has to be set, and nothing stays behind in Windows. Friends'
+        // programs get it all the same: a new headset can become the default, and then they would hear a private talk.
+        let (cable, all) = (sh.cable.load(Relaxed), sh.is_default.load(Relaxed) && sh.is_default_for_calls.load(Relaxed));
+        let before = self.graph.inputs.len();
+        let (engine, given) = (&self.engine, &mut self.own_mics);
+        self.graph.inputs.retain(|i| {
+            // Off or not, it keeps the virtual mic: the usual one could be the real mic, which hears the user.
+            let want = if i.gone || i.cable && all && !is_friends(&i.exe) { "" } else if i.cable { crate::engine::CABLE } else { &mic };
+            if !i.gone && if i.cable { !cable } else { mic.is_empty() } { return true; }
+            let mut open = false;
+            for a in snap.apps.iter().filter(|a| same_file(&a.exe, &i.exe) && !a.own.is_empty()) {
+                open = true;
+                if given.get(&a.exe).is_some_and(|(pids, had)| had == want && a.own.iter().all(|p| pids.contains(p))) { continue; }
+                given.insert(a.exe.clone(), (a.own.clone(), want.into()));
+                engine.own_mic(a.own.clone(), Some(want.into()).filter(|m: &String| !m.is_empty()));
+            }
+            !(i.gone && open)
+        });
+        if self.graph.inputs.len() != before { self.changed(); }
+    }
+    fn effect_name(&self) -> String { t(&format!("{:?}", self.graph.effect)).into() }
+    /// Each language by its own name, so everybody finds theirs.
+    fn language_menu(&mut self, ui: &mut egui::Ui) {
+        let now = lang::code(&self.graph.language);
+        let name = |code: &str| lang::LANGS.iter().find(|l| l.0 == code).map_or("", |l| l.1);
+        let mut pick = None;
+        menu(ui, format!("{}  {}  {}", ph::TRANSLATE, name(now), ph::CARET_DOWN), |ui| for l in &lang::LANGS { if ui.selectable_label(l.0 == now, l.1).clicked() { pick = Some(l.0); ui.close(); } });
+        let Some(code) = pick else { return };
+        self.graph.language = code.into();
+        lang::set(code);
+        ui.ctx().set_fonts(fonts());
+        self.changed();
     }
     fn mute_mic(&mut self) { for s in &mut self.graph.sources { if matches!(s.kind, Kind::Mic { .. }) { s.on = !s.on; } } self.changed(); }
     fn seen(&self) -> bool { self.logo.is_some() && !self.minimized }
@@ -199,38 +261,42 @@ impl App {
             tray::Choice::NormalVoice => { self.graph.effect = Effect::Normal; self.changed(); }
             tray::Choice::Voice => { self.graph.effect = command::next_voice(self.graph.effect, i); self.changed(); }
             tray::Choice::Update => self.update(),
-            tray::Choice::Mute => { self.mute_mic(); if self.graph.alerts && self.graph.mic().is_some() && self.snap.missing_out.is_empty() { self.engine.beep(if self.graph.mic().is_some_and(|m| m.on) { [520., 780.] } else { [520., 350.] }); } }
+            // The falling tone means that nobody hears the user, so it is left out when that is not true.
+            tray::Choice::Mute => { self.mute_mic(); let on = self.graph.mic().is_some_and(|m| m.on); if self.graph.alerts && self.graph.mic().is_some() && (on || self.unmuted().is_none()) { self.engine.beep(if on { [520., 780.] } else { [520., 350.] }); } }
             // The menu says which one it means, so choosing it twice changes nothing more.
             tray::Choice::MuteOn | tray::Choice::MuteOff => if self.graph.mic().is_some_and(|m| m.on == (what == tray::Choice::MuteOn)) { self.mute_mic(); },
             tray::Choice::Preset => match self.graph.presets.iter().find(|p| command::key(&p.name) == i).map(|p| p.name.clone()) { Some(n) => self.use_preset(&n), None => tray::missing() },
             tray::Choice::Sound => match command::find_sound(&self.graph.board().map_or(vec![], |b| soundboard::list(Path::new(b.1))), i) { Some(p) => self.engine.toggle_sound(p), None => tray::missing() },
         } }
         if self.engine.recording().is_some_and(|r| r.error.lock().unwrap().is_some()) { self.stop_record(); } // a full disk or an unplugged drive
-        if let Some(p) = self.engine.broken_sound() { self.say(format!("Could not play {}. Save it as MP3 and try again.", sounds::sound_name(&p))); }
+        if let Some(p) = self.engine.broken_sound() { self.say(tr!("Could not play {}. Save it as MP3 and try again.", sounds::sound_name(&p))); }
         let sh = self.engine.shared.clone();
         if sh.is_default.load(Relaxed) && self.mic_live() {
             if !self.mic_guessed() { self.pin_mic(); }
-            else if !self.guess_told { self.guess_told = true; self.notify("Check your mic", &format!("MicRouting uses {}. If that is the wrong one, choose yours in Settings.", self.mic_in_use())); }
+            else if !self.guess_told { self.guess_told = true; self.notify(t("Check your mic"), &tr!("MicRouting uses {}. If that is the wrong one, choose yours in Settings.", self.mic_in_use())); }
         }
         // A dead mic is invisible to Discord: the virtual one stays there, silent.
         let using = self.mic_in_use();
         let wanted = self.graph.mic().is_some_and(|m| self.graph.gain(m.id, Output::Discord) > 0.);
         if self.mic_live() {
-            if self.mic_told { self.notify("Your mic is back", "Friends hear you again."); }
-            else if !self.mic_name.is_empty() && self.mic_name != using && self.real_mic().is_empty() { self.notify("Your mic changed", &format!("Now using {using}.")); }
+            if self.mic_told { self.notify(t("Your mic is back"), t("Friends hear you again.")); }
+            else if !self.mic_name.is_empty() && self.mic_name != using && self.real_mic().is_empty() { self.notify(t("Your mic changed"), &tr!("Now using {}.", using)); }
             (self.mic_gone, self.mic_told, self.mic_name) = (None, false, using);
         } else if !wanted { (self.mic_gone, self.mic_told) = (None, false); }
         else {
             let since = *self.mic_gone.get_or_insert_with(Instant::now);
             // Bluetooth and USB mics can be late when Windows starts.
-            if !self.mic_told && since.elapsed() > Duration::from_secs(if self.mic_name.is_empty() { 20 } else { 3 }) { self.mic_told = true; if self.mic_blocked() { self.notify("Your mic gives no sound", "Friends cannot hear you. MicRouting's Settings page shows what to check."); } else { self.notify("Your mic is not connected", "Friends cannot hear you."); } }
+            if !self.mic_told && since.elapsed() > Duration::from_secs(if self.mic_name.is_empty() { 20 } else { 3 }) { self.mic_told = true; if self.mic_blocked() { self.notify(t("Your mic gives no sound"), t("Friends cannot hear you. MicRouting's Settings page shows what to check.")); } else { self.notify(t("Your mic is not connected"), t("Friends cannot hear you.")); } }
         }
         self.keep_late_friends();
+        self.give_own_mics();
         // Muting here is easy to forget; Discord's own mute has its own sign.
-        let muted = self.graph.alerts && !self.engine.testing && self.graph.mic().is_some_and(|m| !m.on) && !self.snap.listeners.is_empty();
+        // So is a Discord that was turned off yesterday. Someone who talks to one program alone means to be unheard.
+        let muted = self.graph.alerts && !self.engine.testing && self.talking().is_none() && (self.graph.mic().is_some_and(|m| !m.on) || self.graph.cut().is_some()) && !self.snap.listeners.is_empty();
         if self.talk.while_muted(muted, sh.spoken.load(Relaxed), Instant::now()) {
             self.engine.beep([350., 350.]);
-            self.notify("You are muted", &format!("{} cannot hear you.", self.snap.listeners.join(" and ")));
+            let title = self.graph.cut().filter(|_| self.graph.mic().is_some_and(|m| m.on)).map_or_else(|| t("You are muted").to_string(), |i| tr!("{} is off", i.name));
+            self.notify(&title, &tr!("{} cannot hear you.", self.snap.listeners.join(t(" and "))));
         }
         update::RECORDING.store(self.engine.recording().is_some(), Relaxed);
         if self.graph.updates { update::regularly(); }
@@ -238,27 +304,27 @@ impl App {
         if let Some(v) = newer.as_ref().filter(|v| **v != self.graph.told_update) {
             self.graph.told_update = v.clone();
             self.dirty = Some(Instant::now());
-            self.notify(&format!("MicRouting {v} is ready"), if self.seen() { "Click Update when you are not in a call." } else { "Right-click this icon and choose Update when you are not in a call." });
+            self.notify(&tr!("MicRouting {} is ready", v), if self.seen() { t("Click Update when you are not in a call.") } else { t("Right-click this icon and choose Update when you are not in a call.") });
         }
-        if let Some(why) = update::failed() { self.notify("The update did not work", &why); }
+        if let Some(why) = update::failed() { self.notify(t("The update did not work"), &why); }
         let into = sh.pc_into_cable.load(Relaxed);
-        if into && !self.into_told && !self.seen() { tray::tell("Friends hear all your PC's sound", "Click this icon to fix it."); }
+        if into && !self.into_told && !self.seen() { tray::tell(t("Friends hear all your PC's sound"), t("Click this icon to fix it.")); }
         self.into_told = into;
         let state = self.mic_state();
         let effect = self.graph.effect != Effect::Normal;
         let mut tip = vec![];
-        if self.engine.recording().is_some() { tip.push("Recording".to_string()); }
-        if effect { tip.push(format!("{:?} voice", self.graph.effect)); }
+        if self.engine.recording().is_some() { tip.push(t("Recording").to_string()); }
+        if effect { tip.push(tr!("{} voice", self.effect_name())); }
         if state != MicState::Sent { tip.push(state.text().into()); }
-        tray::set(tray::State { tip: tip.join(", "), recording: self.engine.recording().is_some(), sounds: self.engine.any_sound(), effect: self.graph.effect, muted: self.graph.mic().map(|m| !m.on), real_mic: state == MicState::RealMic, presets: self.graph.presets.iter().map(|p| p.name.clone()).collect(), preset: self.graph.preset.clone(), update: newer });
+        tray::set(tray::State { tip: tip.join(", "), recording: self.engine.recording().is_some(), sounds: self.engine.any_sound(), effect: self.graph.effect, muted: self.graph.mic().map(|m| !m.on), real_mic: state == MicState::RealMic, private: state == MicState::Private, presets: self.graph.presets.iter().map(|p| p.name.clone()).collect(), preset: self.graph.preset.clone(), update: newer });
         if self.dirty.is_some_and(|d| d.elapsed() > Duration::from_millis(500)) {
             self.dirty = None;
-            if let Err(e) = self.graph.save(&self.file) { self.say(format!("Could not save settings: {e}")); }
+            if let Err(e) = self.graph.save(&self.file) { self.say(tr!("Could not save settings: {}", e)); }
         }
     }
     /// The installer closes this copy, so nothing may be lost by that.
     fn update(&mut self) {
-        if self.engine.recording().is_some() { self.notify("Stop the recording first", "Then update."); return; }
+        if self.engine.recording().is_some() { self.notify(t("Stop the recording first"), t("Then update.")); return; }
         update::install(if self.seen() { "--open" } else { "--hidden" });
     }
     fn stop_testing(&mut self) { self.engine.preview_stop(); self.listen(false); if self.engine.testing { self.engine.testing = false; self.engine.sync(&self.graph); } }
@@ -285,8 +351,8 @@ impl App {
             Ok(()) => {
                 self.changed();
                 let browser = self.graph.source(from).is_some_and(|s| matches!(&s.kind, Kind::App { exe } if is_browser(exe)));
-                if to == Output::Headphones && self.graph.board().is_none_or(|b| b.0 != from) { self.say("You will hear your own mic. Use headphones, not speakers."); }
-                else if browser && to == Output::Discord { self.say("Friends hear every tab of this browser. This switches off when MicRouting restarts."); }
+                if to == Output::Headphones && self.graph.board().is_none_or(|b| b.0 != from) { self.say(t("You will hear your own mic. Use headphones, not speakers.")); }
+                else if browser && to == Output::Discord { self.say(t("Friends hear every tab of this browser. This switches off when MicRouting restarts.")); }
             }
         }
     }
@@ -320,8 +386,8 @@ impl App {
             }
             return false;
         }
-        let r = ui.add(Label::new(bold(name.as_str(), 15.)).truncate().sense(Sense::click()));
-        if r.on_hover_text("Double-click to rename").double_clicked() { self.rename = Some((id, name.clone())); }
+        let r = ui.add(Label::new(bold(t(name), 15.)).truncate().sense(Sense::click()));
+        if r.on_hover_text(t("Double-click to rename")).double_clicked() { self.rename = Some((id, name.clone())); }
         false
     }
 
@@ -353,13 +419,13 @@ impl App {
     fn device_menu(&mut self, ui: &mut egui::Ui, mic: bool) {
         let mut now = if mic { self.graph.sources.iter().find_map(|s| match &s.kind { Kind::Mic { device } => Some(device.clone()), _ => None }).unwrap_or_default() } else { self.graph.headphones.clone() };
         let before = now.clone();
-        let default = if mic { "Automatic" } else { "Windows default output" };
+        let default = if mic { t("Automatic") } else { t("Windows default output") };
         let title = format!("{}  {}", if now.is_empty() { default.into() } else { short(&now, 40) }, ph::CARET_DOWN);
-        let r = ui.menu_button(title, |ui| {
+        let r = menu(ui, title, |ui| {
             if ui.selectable_label(now.is_empty(), default).clicked() { now.clear(); ui.close(); }
             for d in if mic { &self.mics } else { &self.phones } { if ui.selectable_label(now == *d, d).clicked() { now = d.clone(); ui.close(); } }
         });
-        if r.response.clicked() { if mic { self.mics = device_names(wasapi::Direction::Capture); } else { self.phones = device_names(wasapi::Direction::Render); } }
+        if r.clicked() { if mic { self.mics = device_names(wasapi::Direction::Capture); } else { self.phones = device_names(wasapi::Direction::Render); } }
         if now == before { return; }
         if mic { for s in &mut self.graph.sources { if let Kind::Mic { device } = &mut s.kind { *device = now.clone(); } } } else { self.graph.headphones = now; }
         self.changed();
@@ -370,7 +436,7 @@ impl App {
         self.windows_name(i)
     }
     /// "MicRouting (VB-Audio Virtual Cable)" is named MicRouting, as in the Windows Sound window.
-    fn windows_name(&self, i: usize) -> String { match i { 0 => { let n = self.cable_name(); n.split(" (").next().unwrap_or(&n).into() } 1 => "My headphones".into(), _ => "Recorder".into() } }
+    fn windows_name(&self, i: usize) -> String { match i { 0 => { let n = self.cable_name(); n.split(" (").next().unwrap_or(&n).into() } 1 => t("My headphones").into(), _ => t("Recorder").into() } }
     fn cable_name(&self) -> String { let n = self.engine.shared.cable_name.lock().unwrap().clone(); if n.is_empty() { "CABLE Output".into() } else { n } }
     fn mic_live(&self) -> bool { self.graph.sources.iter().any(|s| matches!(s.kind, Kind::Mic { .. }) && self.engine.slot(s.id).is_some_and(|x| x.live.load(Relaxed))) }
     fn headphones_silent(&self) -> bool { (self.engine.listen || self.graph.sources.iter().any(|s| self.graph.gain(s.id, Output::Headphones) > 0.)) && !self.engine.shared.headphones_ok.load(Relaxed) }
@@ -382,7 +448,7 @@ impl App {
         let rec = self.engine.recording().map(|r| clock(r.started.elapsed().as_secs()));
         let y = glide(ui, "page light", self.page as u8 as f32 * 44.);
         ui.painter().rect_filled(Rect::from_min_size(ui.cursor().min + vec2(0., y), vec2(ui.available_width(), 40.)), 12., PICKED);
-        for (p, icon, name) in [(Page::Routing, ph::FLOW_ARROW, "Routing"), (Page::Voice, ph::MICROPHONE, "Voice"), (Page::Sounds, ph::MUSIC_NOTES, "Soundboard"), (Page::Recorder, ph::RECORD, "Recorder"), (Page::Settings, ph::GEAR_SIX, "Settings")] {
+        for (p, icon, name) in [(Page::Routing, ph::FLOW_ARROW, t("Routing")), (Page::Voice, ph::MICROPHONE, t("Voice")), (Page::Sounds, ph::MUSIC_NOTES, t("Soundboard")), (Page::Recorder, ph::RECORD, t("Recorder")), (Page::Settings, ph::GEAR_SIX, t("Settings"))] {
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.), Sense::click());
             let on = self.page == p;
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
@@ -392,22 +458,22 @@ impl App {
             ui.painter().text(r.left_center() + vec2(12., 0.), Align2::LEFT_CENTER, icon, FontId::proportional(19.), if p == Page::Recorder && rec.is_some() { RED } else { c });
             ui.painter().text(r.left_center() + vec2(42., 0.), Align2::LEFT_CENTER, name, if on { bold_font(14.5) } else { FontId::proportional(14.5) }, if on { TEXT } else { DIM });
             if let Some(t) = rec.as_ref().filter(|_| p == Page::Recorder) { ui.painter().text(r.right_center() - vec2(8., 0.), Align2::RIGHT_CENTER, t, FontId::proportional(13.), RED); }
-            if p == Page::Voice && self.graph.effect != Effect::Normal { ui.painter().text(r.right_center() - vec2(8., 0.), Align2::RIGHT_CENTER, format!("{:?}", self.graph.effect), FontId::proportional(13.), ACCENT); }
+            if p == Page::Voice && self.graph.effect != Effect::Normal { ui.painter().text(r.right_center() - vec2(8., 0.), Align2::RIGHT_CENTER, self.effect_name(), FontId::proportional(13.), ACCENT); }
             if resp.clicked() { self.go(p); }
         }
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             // Always in sight, so nobody has to go and look for an update.
-            let version = match update::state() { update::State::Latest => format!("{}  Up to date", update::NOW), update::State::Looking => format!("{}  Checking...", update::NOW), _ => format!("Version {}", update::NOW) };
+            let version = match update::state() { update::State::Latest => tr!("{}  Up to date", update::NOW), update::State::Looking => tr!("{}  Checking...", update::NOW), _ => tr!("Version {}", update::NOW) };
             ui.spacing_mut().button_padding = vec2(2., 2.);
-            if ui.add(Button::new(RichText::new(version).size(12.).color(OFF)).frame(false)).on_hover_text("About MicRouting and its updates").clicked() { self.go(Page::Settings); self.part = 3; }
+            if ui.add(Button::new(RichText::new(version).size(12.).color(OFF)).frame(false)).on_hover_text(t("About MicRouting and its updates")).clicked() { self.go(Page::Settings); self.part = 3; }
             ui.spacing_mut().button_padding = vec2(12., 6.);
             let state = self.mic_state();
-            let (icon, c) = if state == MicState::Sent { (ph::CHECK_CIRCLE, DIM) } else { (ph::WARNING, WARN) };
+            let (icon, c) = if state == MicState::Sent { (ph::CHECK_CIRCLE, DIM) } else if state == MicState::Private { (ph::LOCK_SIMPLE, GREEN) } else { (ph::WARNING, WARN) };
             ui.spacing_mut().button_padding.x = 2.;
             if ui.add(Button::new(RichText::new(format!("{icon} {}", state.text())).size(12.5).color(c)).frame(false)).clicked() { if matches!(state, MicState::NoCable | MicState::NoMic) { self.open_setup(); } else { self.go(Page::Routing); } }
             if let Some(on) = self.graph.mic().map(|m| m.on) {
-                let b = Button::new(RichText::new(if on { format!("{}  Mute my mic", ph::MICROPHONE) } else { format!("{}  Unmute my mic", ph::MICROPHONE_SLASH) }).color(if on { TEXT } else { BG })).corner_radius(9);
-                if ui.add_sized(vec2(ui.available_width(), 36.), if on { b } else { b.fill(WARN) }).on_hover_text("Silent in every program that uses the virtual mic, and in recordings. Muting in Discord mutes only Discord.").clicked() { self.mute_mic(); }
+                let b = Button::new(RichText::new(if on { tr!("{}  Mute my mic", ph::MICROPHONE) } else { tr!("{}  Unmute my mic", ph::MICROPHONE_SLASH) }).color(if on { TEXT } else { BG })).corner_radius(9);
+                if ui.add_sized(vec2(ui.available_width(), 36.), if on { b } else { b.fill(WARN) }).on_hover_text(t("Silent in every program that uses the virtual mic, and in recordings. Muting in Discord mutes only Discord.")).clicked() { self.mute_mic(); }
             }
             self.update_button(ui);
         });
@@ -418,12 +484,12 @@ impl App {
     /// Only there when there is something to install.
     fn update_button(&mut self, ui: &mut egui::Ui) {
         let (text, ready) = match update::state() {
-            update::State::Found(r) => (format!("{}  Update to {}", ph::ARROW_CIRCLE_DOWN, r.version), true),
-            update::State::Loading(_, n) => (format!("Downloading {} MB", n >> 20), false),
-            update::State::Installing => ("Installing".into(), false),
+            update::State::Found(r) => (tr!("{}  Update to {}", ph::ARROW_CIRCLE_DOWN, r.version), true),
+            update::State::Loading(_, n) => (tr!("Downloading {} MB", n >> 20), false),
+            update::State::Installing => (t("Installing").into(), false),
             _ => return,
         };
-        ui.add_enabled_ui(ready, |ui| if ui.add_sized(vec2(ui.available_width().min(144.), 36.), primary(text).corner_radius(9)).on_hover_text("Installs by itself and opens again. Friends do not hear you for a few seconds.").clicked() { self.update(); });
+        ui.add_enabled_ui(ready, |ui| if ui.add_sized(vec2(ui.available_width().min(144.), 36.), primary(text).corner_radius(9)).on_hover_text(t("Installs by itself and opens again. Friends do not hear you for a few seconds.")).clicked() { self.update(); });
     }
 }
 
@@ -448,18 +514,18 @@ impl App {
         if !self.engine.shared.pc_into_cable.load(Relaxed) { return; }
         egui::Frame::new().fill(CARD).stroke(Stroke::new(1.5, RED)).corner_radius(12).inner_margin(14.).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(bold(format!("{}  Windows sends all your PC's sound to your friends", ph::WARNING), 16.).color(RED));
-            ui.label("This often happens after installing VB-CABLE. Choose where you want to hear your PC.");
+            ui.label(bold(tr!("{}  Windows sends all your PC's sound to your friends", ph::WARNING), 16.).color(RED));
+            ui.label(t("This often happens after installing VB-CABLE. Choose where you want to hear your PC."));
             self.fix_output(ui);
         });
         ui.add_space(10.);
     }
     fn fix_output(&mut self, ui: &mut egui::Ui) {
         let mut pick = None;
-        let r = ui.menu_button(format!("{}  Choose my headphones  {}", ph::HEADPHONES, ph::CARET_DOWN), |ui| for d in &self.phones { if ui.button(d).clicked() { pick = Some(d.clone()); ui.close(); } });
-        if r.response.clicked() { self.phones = device_names(wasapi::Direction::Render); }
+        let r = menu(ui, format!("{}  {}  {}", ph::HEADPHONES, t("Choose my headphones"), ph::CARET_DOWN), |ui| for d in &self.phones { if ui.button(d).clicked() { pick = Some(d.clone()); ui.close(); } });
+        if r.clicked() { self.phones = device_names(wasapi::Direction::Render); }
         if let Some(d) = pick { self.engine.set_default_output(d); }
-        if self.engine.shared.output_failed.load(Relaxed) { ui.label(warn("Windows did not accept this. In Sound settings, choose your headphones as output.")); }
+        if self.engine.shared.output_failed.load(Relaxed) { ui.label(warn(t("Windows did not accept this. In Sound settings, choose your headphones as output."))); }
     }
     fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
@@ -502,16 +568,54 @@ impl App {
 }
 
 /// Windows' own font, read from this PC, with the icon font behind it.
+/// A font of Windows, looked at where it is on the disk: the Chinese one alone would fill 20 MB. Kept for the whole run,
+/// since a window can open again.
+fn font_file(name: &str) -> Option<&'static [u8]> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::{Foundation::{CloseHandle, HANDLE}, System::Memory::{CreateFileMappingW, FILE_MAP_READ, MapViewOfFile, PAGE_READONLY}};
+    static OPEN: std::sync::Mutex<Vec<(String, &'static [u8])>> = std::sync::Mutex::new(vec![]);
+    let mut open = OPEN.lock().unwrap();
+    if let Some(f) = open.iter().find(|f| f.0 == name) { return Some(f.1); }
+    let file = fs::File::open(PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default()).join("Fonts").join(name)).ok()?;
+    let len = file.metadata().ok()?.len() as usize;
+    // SAFETY: the view is read-only, as long as the file, and never closed. Windows does not let a mapped file be cut short.
+    let bytes: &'static [u8] = unsafe {
+        let map = CreateFileMappingW(HANDLE(file.as_raw_handle()), None, PAGE_READONLY, 0, 0, None).ok()?;
+        let view = MapViewOfFile(map, FILE_MAP_READ, 0, 0, 0);
+        let _ = CloseHandle(map); // the view keeps it
+        if view.Value.is_null() { return None; }
+        std::slice::from_raw_parts(view.Value.cast(), len)
+    };
+    open.push((name.into(), bytes));
+    Some(bytes)
+}
 fn fonts() -> FontDefinitions {
     let mut f = FontDefinitions::default();
-    let dir = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default()).join("Fonts");
-    let mut add = |name: &str, file: &str| fs::read(dir.join(file)).map(|b| f.font_data.insert(name.into(), FontData::from_owned(b).into())).is_ok();
-    let (plain, semi) = (add("segoe", "segoeui.ttf"), add("semibold", "seguisb.ttf"));
-    if plain { f.families.entry(FontFamily::Proportional).or_default().insert(0, "segoe".into()); }
+    let mut add = |name: &str, file: &str, index: u32, weight: Option<f32>| {
+        let Some(b) = font_file(file) else { return false };
+        let mut d = FontData::from_static(b);
+        d.index = index;
+        if let Some(w) = weight { d.tweak.coords.push("wght", w); }
+        f.font_data.insert(name.into(), d.into()).is_none()
+    };
+    // Letters of other languages come from the fonts below, whatever the language on screen: a program or a sound can be
+    // named in any of them. Japanese and Chinese write some signs differently, so the one in use comes first.
+    let (ja, rtl) = (lang::code_now() == "ja", lang::rtl());
+    let mut plain = vec![("segoe", add("segoe", "segoeui.ttf", 0, None))];
+    let mut strong = vec![("semibold", add("semibold", "seguisb.ttf", 0, None))];
+    // Its look without Arabic letters. The words are then drawn one by one, which is what `rtl` counts on.
+    if rtl {
+        for (v, n, w) in [(&mut plain, "spaces", None), (&mut strong, "spaces bold", Some(600.))] { let ok = add(n, "SegUIVar.ttf", 0, w) || add(n, if w.is_some() { "trebucbd.ttf" } else { "trebuc.ttf" }, 0, None); v.insert(0, (n, ok)); }
+    }
+    let mut far = [("chinese", "msyh.ttc", 1), ("japanese", "YuGothM.ttc", 1), ("korean", "malgun.ttf", 0)];
+    if ja { far.swap(0, 1); }
+    let far: Vec<_> = far.into_iter().map(|(n, file, i)| (n, add(n, file, i, None))).collect();
+    let own = f.families[&FontFamily::Proportional].clone();
+    let list = |v: &[(&str, bool)]| v.iter().filter(|x| x.1).map(|x| x.0.to_string()).collect::<Vec<_>>();
+    f.families.insert(FontFamily::Proportional, [list(&plain), own].concat());
     egui_phosphor::add_to_fonts(&mut f, egui_phosphor::Variant::Regular);
-    let mut strong = f.families[&FontFamily::Proportional].clone();
-    if semi { strong.insert(0, "semibold".into()); }
-    f.families.insert(FontFamily::Name("bold".into()), strong);
+    f.families.get_mut(&FontFamily::Proportional).unwrap().extend(list(&far));
+    f.families.insert(FontFamily::Name("bold".into()), [list(&strong), f.families[&FontFamily::Proportional].clone()].concat());
     f
 }
 fn bold_font(size: f32) -> FontId { FontId::new(size, FontFamily::Name("bold".into())) }
@@ -524,6 +628,19 @@ fn header(ui: &mut egui::Ui, title: &str, about: &str) {
 }
 fn primary(text: impl Into<String>) -> Button<'static> { Button::new(RichText::new(text).color(BG)).fill(ACCENT) }
 /// A few choices side by side in one container. Gives the one that was clicked.
+/// egui leaves 2 px around a line of a menu. The corners follow those of the menu: its 14 less its margin of 6.
+fn menu_style(s: &mut egui::Style) {
+    egui::containers::menu::menu_style(s);
+    s.spacing.button_padding = vec2(10., 5.);
+    s.spacing.item_spacing.y = 2.;
+    let w = &mut s.visuals.widgets;
+    for w in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] { w.corner_radius = CornerRadius::same(8); }
+}
+fn menu<R>(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>, add: impl FnOnce(&mut egui::Ui) -> R) -> Response {
+    let r = ui.button(label.into());
+    egui::Popup::menu(&r).gap(4.).style(menu_style).show(add);
+    r
+}
 fn segments(ui: &mut egui::Ui, items: &[(&str, &str, bool)]) -> Option<usize> {
     let mut hit = None;
     egui::Frame::new().fill(CARD).corner_radius(14).inner_margin(4.).show(ui, |ui| ui.horizontal(|ui| {
@@ -566,7 +683,7 @@ fn row<R>(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui) -> R) 
 fn title(ui: &mut egui::Ui, text: &str) -> bool {
     row(ui, 32., |ui| {
         ui.label(bold(text, 18.));
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(Button::new(RichText::new(ph::X).size(17.).color(DIM)).frame_when_inactive(false)).on_hover_text("Close").clicked()).inner
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(Button::new(RichText::new(ph::X).size(17.).color(DIM)).frame_when_inactive(false)).on_hover_text(t("Close")).clicked()).inner
     })
 }
 /// What a list shows while there is nothing in it.
@@ -637,11 +754,11 @@ fn stamp() -> String {
 mod tests {
     use super::*;
     use egui::{Event, Modifiers, PointerButton::Primary};
-    struct Hand { ctx: egui::Context, app: App, t: f64 }
+    struct Hand { ctx: egui::Context, app: App, t: f64, wide: f32 }
     impl Hand {
         fn frame(&mut self, events: Vec<Event>) {
             self.t += 0.02;
-            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1060., 730.))), time: Some(self.t), events, ..Default::default() };
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(self.wide, 730.))), time: Some(self.t), events, ..Default::default() };
             self.ctx.clone().run_ui(input, |ui| self.app.frame(ui)).textures_delta.clear();
         }
         fn click(&mut self, x: f32, y: f32) {
@@ -669,7 +786,7 @@ mod tests {
         let mut app = App::new(dir.join("settings.json"), dir.clone());
         app.dress(&ctx);
         app.setup = None;
-        let mut h = Hand { ctx, app, t: 0. };
+        let mut h = Hand { ctx, app, t: 0., wide: 1060. };
         h.app.adding = true;
         h.click(80., 256.); // Settings in the sidebar, under the dimmed page
         assert!(h.app.page == Page::Routing && h.app.adding);
@@ -682,6 +799,85 @@ mod tests {
         h.app.go(Page::Settings); // from a card in Routing: devices and the steps are in the first part
         assert_eq!(h.app.part, 0);
     }
+    /// Starts the engine, which opens the virtual cable, so run by hand: cargo test -- --ignored wires_are_pulled
+    #[test]
+    #[ignore]
+    fn wires_are_pulled_from_either_end_into_programs() {
+        use routing::Spot;
+        let dir = std::env::temp_dir().join(format!("microuting-wires-{}", std::process::id()));
+        let mut g = Graph { told_tray: true, ..Default::default() };
+        let (claude, discord) = (r"C:\none\claude.exe", r"C:\none\Discord.exe");
+        let p = g.add_app(r"C:\none\player.exe", "Player");
+        g.hear(claude, "Claude", true).unwrap();
+        g.hear(discord, "Discord", true).unwrap();
+        for (s, p) in g.sources.iter_mut().zip([[0., 0.], [0., 200.]]) { s.pos = Some(p); }
+        for (i, p) in g.inputs.iter_mut().zip([[800., 200.], [800., 350.]]) { i.pos = Some(p); }
+        (g.output_pos[0], g.output_pos[1]) = (Some([400., 0.]), Some([400., 350.]));
+        g.save(&dir.join("settings.json")).unwrap();
+        let ctx = egui::Context::default();
+        let mut app = App::new(dir.join("settings.json"), dir.clone());
+        app.dress(&ctx);
+        app.setup = None;
+        let mut h = Hand { ctx, app, t: 0., wide: 1600. };
+        h.frame(vec![]);
+        // Where a card, or the switch on a wire, is now.
+        let card = |h: &Hand, s: Spot| h.ctx.read_response(Id::unique(("card", s.id()))).unwrap().rect;
+        let knob = |h: &Hand, a: Spot, b: Spot| h.ctx.read_response(Id::unique(("wire", a.id(), b.id()))).unwrap().rect.center();
+        let gives = |r: Rect| pos2(r.right(), r.center().y + 3.5);
+        let takes = |r: Rect| pos2(r.left(), r.center().y + 3.5);
+        let pull = |h: &mut Hand, a: Pos2, b: Pos2| {
+            let button = |pos, pressed| Event::PointerButton { pos, button: Primary, pressed, modifiers: Modifiers::NONE };
+            for e in [vec![], vec![Event::PointerMoved(a)], vec![button(a, true)], vec![Event::PointerMoved(a.lerp(b, 0.5))], vec![Event::PointerMoved(b)], vec![button(b, false)], vec![]] { h.frame(e); }
+        };
+        let got = |h: &Hand, exe: &str| h.app.graph.input(exe).map(|i| (i.on, i.cable)).unwrap();
+        let (mic, player, main, ears, friends) = (Spot::Source(1), Spot::Source(p), Spot::Out(0), Spot::ear(claude), Spot::ear(discord));
+        let at = |h: &Hand, s: Spot| card(h, s);
+        let (a, b) = (gives(at(&h, mic)), at(&h, ears).center());
+        pull(&mut h, a, b); // anywhere on the card
+        assert_eq!(got(&h, claude), (true, false));
+        let (a, b) = (gives(at(&h, main)), takes(at(&h, ears)));
+        pull(&mut h, a, b);
+        assert_eq!(got(&h, claude), (true, true));
+        let (a, b) = (takes(at(&h, ears)), gives(at(&h, mic)));
+        pull(&mut h, a, b); // from its other end
+        assert_eq!(got(&h, claude), (true, false));
+        let (a, b) = (gives(at(&h, mic)), takes(at(&h, friends)));
+        pull(&mut h, a, b);
+        assert_eq!(got(&h, discord), (true, true), "a private talk must not go to friends too");
+        assert!(h.app.note.as_ref().is_some_and(|n| n.0.starts_with("Your friends are there")));
+        // One program straight into another cannot work.
+        let (a, b) = (gives(at(&h, player)), at(&h, ears).center());
+        pull(&mut h, a, b);
+        assert!(h.app.graph.wires.iter().all(|w| w.from == 1) && h.app.note.as_ref().is_some_and(|n| n.0.starts_with("Send it to the virtual mic")));
+        let (a, b) = (gives(at(&h, player)), at(&h, main).center());
+        pull(&mut h, a, b);
+        assert_eq!(h.app.graph.gain(p, Output::Discord), 1.);
+        // A wire held back by its card says so and stays on.
+        h.app.graph.sources[1].on = false;
+        let k = knob(&h, player, main);
+        h.click(k.x, k.y);
+        assert!(h.app.graph.wires.iter().any(|w| w.from == p && w.on) && h.app.note.as_ref().is_some_and(|n| n.0.starts_with("Player is off.")));
+        h.app.graph.sources[1].on = true;
+        h.click(k.x, k.y);
+        assert!(h.app.graph.wires.iter().any(|w| w.from == p && !w.on));
+        // One switch on the card says who else hears; its wire has none, since nothing can make Claude deaf.
+        assert!(h.ctx.read_response(Id::unique(("wire", mic.id(), ears.id()))).is_none());
+        for private in [false, true] {
+            let c = at(&h, ears);
+            h.click(c.left() + 34., c.bottom() - 21.);
+            assert_eq!((got(&h, claude), h.app.engine.apps.private.lock().unwrap().len()), ((true, !private), private as usize));
+        }
+        // The wire to Discord goes off and on, and so does the switch on its card.
+        let k = knob(&h, main, friends);
+        let c = at(&h, friends);
+        for (x, y) in [(k.x, k.y), (c.left() + 34., c.bottom() - 21.)] {
+            h.click(x, y);
+            assert_eq!((got(&h, discord), h.app.graph.gain(1, Output::Discord)), ((false, true), 0.));
+            assert!(h.app.note.as_ref().is_some_and(|n| n.0.starts_with("Discord hears nothing now")));
+            h.click(x, y);
+            assert_eq!((got(&h, discord), h.app.graph.gain(1, Output::Discord)), ((true, true), 1.));
+        }
+    }
     /// Starts the engine, which opens the virtual cable, so run by hand: cargo test -- --ignored presets_switch
     #[test]
     #[ignore]
@@ -693,7 +889,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = App::new(dir.join("settings.json"), dir.clone());
         app.dress(&ctx);
-        let mut h = Hand { ctx, app, t: 0. };
+        let mut h = Hand { ctx, app, t: 0., wide: 1060. };
         h.frame(vec![]);
         let volume = |h: &Hand| h.app.graph.source(id).unwrap().volume;
         let make = |h: &mut Hand, name: &str| {
@@ -758,6 +954,15 @@ mod tests {
         h.app.graph.one_click = false;
         h.click(240., 118.); // now a click only picks
         assert_eq!((h.app.graph.preset.as_str(), h.app.picked_preset.as_str()), ("Two", "Game"));
+        // A private talk that only the preset started goes away with it.
+        h.app.graph.hear(r"C:\none\claude.exe", "Claude", false).unwrap();
+        h.app.save_as("Work");
+        h.app.graph.unhear("claude.exe");
+        h.app.graph.preset.clear();
+        h.app.use_preset("Work");
+        assert!(h.app.graph.input("claude.exe").is_some_and(|i| !i.cable));
+        h.app.undo();
+        assert!(h.app.graph.input("claude.exe").is_none());
     }
     /// Opens the virtual cable and sends silence, so run by hand: cargo test -- --ignored a_recording_goes_on
     #[test]
@@ -778,7 +983,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = App::new(dir.join("settings.json"), dir.clone());
         app.dress(&ctx);
-        let mut h = Hand { ctx, app, t: 0. };
+        let mut h = Hand { ctx, app, t: 0., wide: 1060. };
         for (y, p) in [(124., Page::Voice), (168., Page::Sounds), (256., Page::Settings), (80., Page::Routing), (212., Page::Recorder)] { h.click(80., y); assert!(h.app.page == p, "sidebar at {y}"); }
         h.click(396., 206.);
         assert!(h.app.engine.recording().is_some());

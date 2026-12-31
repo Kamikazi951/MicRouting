@@ -41,16 +41,16 @@ const EFFECTS: [(&str, &str, &str, Effect); 9] = [
 
 impl App {
     pub(super) fn voice(&mut self, ui: &mut egui::Ui) {
-        header(ui, "Voice", "Only your mic changes here, never your apps or sounds.");
+        header(ui, t("Voice"), t("Only your mic changes here, never your apps or sounds."));
         let before = self.graph.clean;
         let mut c = before;
         ui.horizontal_top(|ui| {
-            if let Some(i) = segments(ui, &[(ph::SLIDERS_HORIZONTAL, "Filters", self.tab == Tab::Filters), (ph::EQUALIZER, "Tone", self.tab == Tab::Tone), (ph::MASK_HAPPY, "Effects", self.tab == Tab::Effects)]) { self.tab = [Tab::Filters, Tab::Tone, Tab::Effects][i]; }
+            if let Some(i) = segments(ui, &[(ph::SLIDERS_HORIZONTAL, t("Filters"), self.tab == Tab::Filters), (ph::EQUALIZER, t("Tone"), self.tab == Tab::Tone), (ph::MASK_HAPPY, t("Effects"), self.tab == Tab::Effects)]) { self.tab = [Tab::Filters, Tab::Tone, Tab::Effects][i]; }
             if self.tab != Tab::Filters { return; }
             ui.add_space(8.);
             let sets = [CleanSettings::NATURAL, CleanSettings::CLEAN, CleanSettings::NOISY_ROOM].map(|s| CleanSettings { tone: c.tone, even: c.even, rich: c.rich, ..s }); // the tone is a choice of its own
             let sets = [sets[0], sets[1], sets[2], CleanSettings::OFF]; // but "All off" means all
-            if let Some(i) = segments(ui, &[(ph::LEAF, "Natural", c == sets[0]), (ph::SPARKLE, "Clean", c == sets[1]), (ph::FAN, "Noisy room", c == sets[2]), (ph::PROHIBIT, "All off", c == sets[3])]) { c = sets[i]; }
+            if let Some(i) = segments(ui, &[(ph::LEAF, t("Natural"), c == sets[0]), (ph::SPARKLE, t("Clean"), c == sets[1]), (ph::FAN, t("Noisy room"), c == sets[2]), (ph::PROHIBIT, t("All off"), c == sets[3])]) { c = sets[i]; }
         });
         ui.add_space(6.);
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -70,28 +70,29 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.;
             let w = (ui.available_width() - 32.) / 5.;
-            for (icon, name, about, tone, even, rich) in STYLES { if style(ui, w, icon, name, now == Some(name)).on_hover_text(about).clicked() { (c.tone, c.even, c.rich) = (tone, even, rich); } }
+            for (icon, name, about, tone, even, rich) in STYLES { if style(ui, w, icon, t(name), now == Some(name)).on_hover_text(t(about)).clicked() { (c.tone, c.even, c.rich) = (tone, even, rich); } }
         });
-        curve(ui, &c.tone, self.mic_level[1], STYLES.iter().find(|s| Some(s.1) == now).map_or("Your own mix", |s| s.2));
+        curve(ui, &c.tone, self.mic_level[1], STYLES.iter().find(|s| Some(s.1) == now).map_or(t("Your own mix"), |s| t(s.2)));
         ui.add_space(4.);
         for ((name, about), v) in TONES.into_iter().zip(&mut c.tone) {
             let value = if *v == 0. { "0 dB".into() } else { format!("{v:+.1} dB") };
-            row(ui, name, about, value, |ui, width| {
+            row(ui, t(name), t(about), value, |ui, width| {
                 let mut k = (*v + 12.) / 24.;
-                if slide_from(ui, &mut k, 1., width, 0.5).on_hover_text("Double-click for the middle").double_clicked() { k = 0.5; }
+                if slide_from(ui, &mut k, 1., width, 0.5).on_hover_text(t("Double-click for the middle")).double_clicked() { k = 0.5; }
                 *v = (k * 48.).round() / 2. - 12.;
             });
         }
-        row(ui, "Warmth", "Makes a thin mic bigger", if c.rich == 0. { "Off".into() } else { format!("{:.0}%", c.rich * 100.) }, |ui, width| { slide(ui, &mut c.rich, 1., width); });
+        row(ui, t("Warmth"), t("Makes a thin mic bigger"), if c.rich == 0. { t("Off").into() } else { format!("{:.0}%", c.rich * 100.) }, |ui, width| { slide(ui, &mut c.rich, 1., width); });
         ui.add_space(9.);
         self.filter(ui, 4, &mut c.even);
     }
     fn effects(&mut self, ui: &mut egui::Ui) {
-        ui.label(bold("Change your voice", 16.));
+        ui.label(bold(t("Change your voice"), 16.));
         ui.spacing_mut().item_spacing = vec2(8., 8.);
         let size = vec2((ui.available_width() - 16.) / 3., 104.);
         for row in EFFECTS.chunks(3) {
             ui.horizontal(|ui| for &(icon, name, about, e) in row {
+                let (name, about) = (t(name), t(about));
                 let (r, resp) = ui.allocate_exact_size(size, Sense::click());
                 let on = self.graph.effect == e;
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, name));
@@ -104,12 +105,12 @@ impl App {
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { self.graph.effect = e; self.engine.sync(&self.graph); }
             });
         }
-        ui.label(dim("Goes back to Normal when MicRouting starts again, so you never join a call as a robot by accident."));
+        ui.label(dim(t("Goes back to Normal when MicRouting starts again, so you never join a call as a robot by accident.")));
     }
     fn filter(&mut self, ui: &mut egui::Ui, i: usize, v: &mut f32) {
-        let (icon, name, about) = FILTERS[i];
+        let (icon, name, about) = (FILTERS[i].0, t(FILTERS[i].1), t(FILTERS[i].2));
         let raised = if i == 4 && *v > 0. { self.engine.shared.raised.get().round() } else { 0. };
-        let about = if raised > 0. { RichText::new(format!("Raising you {raised} dB now")).small().color(ACCENT) } else if raised < 0. { RichText::new(format!("Holding you back {} dB now", -raised)).small().color(ACCENT) } else { dim(about) };
+        let about = if raised > 0. { RichText::new(tr!("Raising you {} dB now", raised)).small().color(ACCENT) } else if raised < 0. { RichText::new(tr!("Holding you back {} dB now", -raised)).small().color(ACCENT) } else { dim(about) };
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.), Sense::hover());
         glyph(ui, Rect::from_min_size(row.min, Vec2::splat(34.)), icon, if *v > 0. { ACCENT } else { OFF });
         at(ui, Rect::from_min_max(row.min + vec2(44., -2.), pos2(row.right() - 50., row.bottom())), ("filter", i), Layout::top_down(Align::Min), |ui| { ui.spacing_mut().item_spacing.y = 0.; ui.label(bold(name, 14.5)); ui.add(Label::new(about).truncate()); });
@@ -119,7 +120,7 @@ impl App {
             let width = row.width() - 100.;
             ui.add_space(36.);
             slide(ui, v, 1., width);
-            ui.label(dim(if *v == 0. { "Off".into() } else { format!("{:.0}%", *v * 100.) }));
+            ui.label(dim(if *v == 0. { t("Off").into() } else { format!("{:.0}%", *v * 100.) }));
         });
     }
     fn make_video(&mut self) {
@@ -137,52 +138,52 @@ impl App {
         if got == Err(mpsc::TryRecvError::Empty) { return; }
         self.video = None;
         match got {
-            Ok(Ok(p)) => { self.say(format!("Video saved: {}", p.display())); let _ = std::os::windows::process::CommandExt::raw_arg(&mut std::process::Command::new("explorer.exe"), format!("/select,\"{}\"", p.display())).spawn(); }
+            Ok(Ok(p)) => { self.say(tr!("Video saved: {}", p.display())); let _ = std::os::windows::process::CommandExt::raw_arg(&mut std::process::Command::new("explorer.exe"), format!("/select,\"{}\"", p.display())).spawn(); }
             Ok(Err(why)) => self.say(why),
-            Err(_) => self.say("The video could not be made."),
+            Err(_) => self.say(t("The video could not be made.")),
         }
     }
     fn preview(&mut self, ui: &mut egui::Ui) {
         let sh = self.engine.shared.clone();
-        ui.label(bold("Hear yourself", 16.));
-        ui.label(dim("Your mic")); meter(ui, self.mic_level[0], true);
-        ui.label(dim("After changes")); meter(ui, self.mic_level[1], true);
+        ui.label(bold(t("Hear yourself"), 16.));
+        ui.label(dim(t("Your mic"))); meter(ui, self.mic_level[0], true);
+        ui.label(dim(t("After changes"))); meter(ui, self.mic_level[1], true);
         ui.add_space(8.);
         let live = self.engine.listen;
         let wide = vec2(ui.available_width(), 38.);
-        let b = Button::new(RichText::new(if live { format!("{}  Stop listening", ph::STOP) } else { format!("{}  Listen live", ph::HEADPHONES) }).color(BG)).fill(if live { RED } else { ACCENT });
-        if ui.add_enabled_ui(live || self.mic_live(), |ui| ui.add_sized(wide, b).on_disabled_hover_text("No mic connected.")).inner.clicked() { self.engine.preview_stop(); self.listen(!live); }
-        if live && self.headphones_silent() { ui.label(warn("No sound? Choose your headphones in Settings.")); }
-        else { ui.label(dim(if live { "Talk and move the sliders. You hear yourself a moment late." } else { "Use headphones, not speakers." })); }
+        let b = Button::new(RichText::new(if live { tr!("{}  Stop listening", ph::STOP) } else { tr!("{}  Listen live", ph::HEADPHONES) }).color(BG)).fill(if live { RED } else { ACCENT });
+        if ui.add_enabled_ui(live || self.mic_live(), |ui| ui.add_sized(wide, b).on_disabled_hover_text(t("No mic connected."))).inner.clicked() { self.engine.preview_stop(); self.listen(!live); }
+        if live && self.headphones_silent() { ui.label(warn(t("No sound? Choose your headphones in Settings."))); }
+        else { ui.label(dim(if live { t("Talk and move the sliders. You hear yourself a moment late.") } else { t("Use headphones, not speakers.") })); }
         ui.add_space(8.);
-        ui.label(bold("Or record and compare", 14.5));
+        ui.label(bold(t("Or record and compare"), 14.5));
         let p = self.engine.preview();
         let wide = vec2(ui.available_width(), 38.);
         match p {
             Preview::Recording => { ui.add_sized(wide, Label::new(RichText::new(format!("Talk now… {:.0}", (5. - self.engine.preview_progress() * 5.).ceil())).size(17.).color(RED))); }
-            Preview::Playing => { if ui.add_sized(wide, Button::new(format!("{}  Stop", ph::STOP))).clicked() { self.engine.preview_stop(); } }
-            Preview::Ready => { if ui.add_sized(wide, Button::new(format!("{}  Play", ph::PLAY))).clicked() { self.listen(false); self.engine.preview_play(); } }
-            Preview::Empty => { if ui.add_enabled_ui(self.mic_live(), |ui| ui.add_sized(wide, Button::new(format!("{}  Record 5 seconds", ph::RECORD))).on_disabled_hover_text("No mic connected.")).inner.clicked() { self.engine.preview_record(); } }
+            Preview::Playing => { if ui.add_sized(wide, Button::new(tr!("{}  Stop", ph::STOP))).clicked() { self.engine.preview_stop(); } }
+            Preview::Ready => { if ui.add_sized(wide, Button::new(tr!("{}  Play", ph::PLAY))).clicked() { self.listen(false); self.engine.preview_play(); } }
+            Preview::Empty => { if ui.add_enabled_ui(self.mic_live(), |ui| ui.add_sized(wide, Button::new(tr!("{}  Record 5 seconds", ph::RECORD))).on_disabled_hover_text(t("No mic connected."))).inner.clicked() { self.engine.preview_record(); } }
         }
         ui.add(egui::ProgressBar::new(if p == Preview::Empty { 0. } else { self.engine.preview_progress() }).desired_height(5.).fill(ACCENT));
         if matches!(p, Preview::Ready | Preview::Playing) {
             let mut b = sh.preview_before.load(Relaxed);
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut b, true, "Before");
-                ui.selectable_value(&mut b, false, "After");
-                if p == Preview::Ready && ui.button("Record again").clicked() { self.engine.preview_record(); }
+                ui.selectable_value(&mut b, true, t("Before"));
+                ui.selectable_value(&mut b, false, t("After"));
+                if p == Preview::Ready && ui.button(t("Record again")).clicked() { self.engine.preview_record(); }
             });
             sh.preview_before.store(b, Relaxed);
-            let b = Button::new(if self.video.is_some() { "Making the video…".into() } else { format!("{}  Save as a video", ph::VIDEO_CAMERA) });
-            if ui.add_enabled_ui(self.video.is_none(), |ui| ui.add_sized(vec2(ui.available_width(), 38.), b)).inner.on_hover_text("Ten seconds, before and then after, ready to post. It stays on your PC until you share it.").clicked() { self.make_video(); }
-            ui.checkbox(&mut self.sign, dim("With \"Made with MicRouting\""));
+            let b = Button::new(if self.video.is_some() { t("Making the video…").into() } else { tr!("{}  Save as a video", ph::VIDEO_CAMERA) });
+            if ui.add_enabled_ui(self.video.is_none(), |ui| ui.add_sized(vec2(ui.available_width(), 38.), b)).inner.on_hover_text(t("Ten seconds, before and then after, ready to post. It stays on your PC until you share it.")).clicked() { self.make_video(); }
+            ui.checkbox(&mut self.sign, dim(t("With \"Made with MicRouting\"")));
         }
-        if sh.preview_failed.load(Relaxed) { ui.label(warn("Could not play. Choose your headphones in Settings.")); }
+        if sh.preview_failed.load(Relaxed) { ui.label(warn(t("Could not play. Choose your headphones in Settings."))); }
         let sent = self.graph.mic().is_some_and(|m| self.graph.gain(m.id, Output::Discord) > 0.);
-        if self.engine.testing { ui.label(warn("Friends do not hear you while you test.")); }
-        else if p == Preview::Playing { ui.label(dim("Only you hear this.")); }
-        else if sent { ui.label(dim("Friends hear this voice now. Listening live or recording here stops that until you finish.")); }
-        ui.label(dim("Loud breath? Put the mic a little to the side of your mouth."));
+        if self.engine.testing { ui.label(warn(t("Friends do not hear you while you test."))); }
+        else if p == Preview::Playing { ui.label(dim(t("Only you hear this."))); }
+        else if sent { ui.label(dim(t("Friends hear this voice now. Listening live or recording here stops that until you finish."))); }
+        ui.label(dim(t("Loud breath? Put the mic a little to the side of your mouth.")));
     }
 }
 

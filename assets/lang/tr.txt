@@ -1,0 +1,480 @@
+Kaydediciye ses gelmedi.
+Arkadaşların kendilerini duyardı.
+Bu uygulamayı zaten duyuyorsun.
+Bu kaynak artık yok.
+F12 tuşunu Windows kullanıyor. Başka bir tuş seç.
+Windows bu tuşa ihtiyaç duyuyor. Başka birini seç.
+Ctrl veya Alt ile birlikte bas, yoksa o harfi artık yazamazsın.
+Kaydı durdur ve sakla
+Tüm sesleri durdur
+Normal sese dön
+Mikrofonu kapat
+Mikrofonu aç
+MicRouting'i aç
+Çık (sanal mikrofonun susar)
+Tuş {}
+Ön ayar: {}
+{} sürümüne güncelle (mikrofon bir an durur)
+Yeni ön ayar
+Şu anki kabloları, ses düzeylerini ve sesi sakla.
+Kaydet
+Geri al
+Önceki haline geri dön.
+Nereye yapıştıracağın Ayarlar'da yazıyor.
+Kopyalandı. Şimdi deck'ine yapıştır.
+Ad ve simge
+İçindeki düzen aynı kalır.
+Kabloları, ses düzeylerini ve sesi şu anki gibi saklar.
+Bir ad, örneğin Oyun
+İptal
+Tamam
+Ön ayarı kaydet
+Düzenin geri geldi
+Arkadaşların tarayıcındaki her sekmeyi duyar.
+{} kullanımda, değişiklikler var. Kayıtlı haline dönmek için tıkla. Daha fazlası için sağ tıkla.
+{} kullanımda. Düzenlemek için sağ tıkla.
+{} ön ayarına geç. Düzenlemek için sağ tıkla.
+{} ön ayarını seç. Düzenlemek için sağ tıkla.
+Etkinleştir
+{} içinde değiştirdiklerini sakla.
+{} ön ayarını geri getir.
+{} ön ayarını önceki kayıtlı haline getir.
+{} içine kaydedildi.
+Şu anki halimi buraya kaydet
+Stream Deck için kopyala
+Sil
+{} adında bir ön ayarın zaten var.
+MicRouting güncelleniyor. Yeniden açılınca kaydet.
+Kaydetmek için seçtiğin şey Bağlantılar'da kapalı ya da %0.
+ ve 
+Henüz kaydedilecek bir şey yok. Ne kaydedilsin altında bir ses aç.
+Hiçbir şey saklanmadı
+Önce Kaydedici'de "Son 30 saniyeyi sakla" seçeneğini aç.
+Son saniyeler kaydedilemedi
+Kayıt durdu
+Kayıt saklandı
+Kaydedici
+Arkadaşlarını, mikrofonunu ya da bir uygulamayı kaydet. Yalnızca ses, video yok.
+Kaydediciye ses gelmiyor.
+Discord'da sesi kapatmak bu mikrofon kaydını durdurmaz.
+Kaydetmeden önce arkadaşlarına haber ver.
+Son 30 saniyeyi sakla
+Az önce komik bir şey mi oldu? Olduktan sonra kaydet. Yaklaşık 6 MB fazla bellek kullanır.
+Sen kaydedene kadar bellekte kalır. Arkadaşlarına haber ver. Ayarlar'da bir tuş seç.
+Ne kaydedilsin
+Bağlantılar'da kapalı
+Kayıtların
+Bu klasör şu anda yok. Diskini tak ya da Ayarlar'da başkasını seç.
+Henüz bir şey yok
+Kayıtların burada görünecek.
+Oynat
+Eskiler klasörde.
+Kaydedilemedi: {}
+Kaydediliyor, ama {} bağlı değil.
+{} kaydediliyor. Önce arkadaşlarına haber ver.
+Son {} saniye kaydedildi
+{}. Öncesi kaydedildi.
+Durdur ve kaydet
+Bu dosyada: {}
+Seçildi, ama bağlı değil: {}
+Bu dosyada YOK: {}
+Kaydet
+Son 30 saniyeyi kaydet
+Saklanmıyor: {}
+{} kaydet
+Uygulama ekle
+Klasörü aç
+Bağlantılar
+Bağlamak için bir noktadan sürükle. Taşımak için kartı sürükle.
+Claude Code, Codex, ChatGPT, WhatsApp, Telegram ya da Zoom gibi seni dinleyen programlar için. Biri seni dinlerken arkadaşların seni duymaz.
+Tüm kartları yeniden sıraya koy.
+Bir çıkışa sürükle
+Şimdi ses kullanıyor:
+Haritaya ekle
+Yalnızca MicRouting'de kapalı
+{} seni hâlâ duyuyor
+Kapalı: kimse seni duymuyor
+Sanal mikrofonu kullanan her programda ve kayıtlarda sessiz.
+Ses sayfasında değiştir.
+Bu mikrofondan ses yok
+Neyi kontrol edeceğin Ayarlar'da.
+Bağlı değil
+Ayarlar'da başka bir mikrofon seç.
+Windows bu uygulamayı engelliyor
+Windows diğer programların bu uygulamayı duymasına izin vermiyor.
+Bağlanıyor…
+Windows'un bu uygulamanın sesini paylaşması bekleniyor.
+Kapalı
+Açtığında kendiliğinden bağlanır.
+Sen konuşunca kısılır
+Çalıyor
+Sessiz
+Açık. Her yerde susturmak için tıkla.
+Kapalı. Açmak için tıkla.
+Ben konuşurken kıs
+Sen konuşurken arkadaşların daha kısık duyar. Senin duyduğun değişmez.
+Tüm seslerin düzeyi.
+Başkalarının duyduğu düzey. Senin duyduğun değişmez.
+Programın mikrofonunu yeniden başlat
+Seni yalnız o duyuyor
+Dinlemeyi bırakınca arkadaşların seni yeniden duyar. Bağladığın müzik ve sesler sürer.
+Hazır
+O dinlemeye başlayınca arkadaşların seni duymaz. Bitince yeniden duyarlar.
+Kurulu değil. Tıkla
+Ses yok. Birini seç
+Bunu yalnız sen duyarsın
+Windows varsayılan çıkışı
+Özel konuş
+Seçtiğin program seni dinlerken arkadaşların seni duymaz.
+Şu an mikrofon kullanıyor
+Konuşmak için sık kullanılan
+Diğer açık programlar
+Şimdi ses çalıyor
+Ses çalabilir
+Burada yok mu? İçinde bir ses çal ya da adını yukarıya yaz.
+Düzenle
+{} doğrudan sanal mikrofona çalıyor, bu yüzden arkadaşların duyuyor. {} içinde çıkış olarak kulaklığını seç.
+{} gerçek mikrofonunu dinliyor; arkadaşların filtreleri, efektleri ve sesleri duymaz, buradaki kapatma düğmesi de ona ulaşmaz. {} içinde giriş aygıtı olarak {} seç.
+{} sesi açık
+Duraklatıldı: {} uygulamasını açtı
+{} buradan açıldı, sesi de birlikte giderdi. {} uygulamasını kapat ve Başlat menüsünden aç.
+Gönder: {}
+{} açık
+Yeniden adlandır
+Bağla: {}
+Filtreler ve efektler
+Mikrofon seç
+Ses panosunu aç
+Kaldır
+{} dinliyor
+{} uygulama dinliyor
+Sanal mikrofon: Discord, oyunlar ve aramalar bunu duyar. Orada adı {}. Adımlar için tıkla.
+Mikrofon değil: buraya bağladığın kulağında çalar. Şimdi: {}. Değiştirmek için tıkla.
+Ara
+{} kapalı
+Mikrofonumu kapat veya aç
+Kaydı başlat veya durdur
+Sustur
+Son 30 sn
+Sesleri durdur
+Ön ayar
+Ses
+Sesler
+Ayarlar
+Bir kez ayarla, sonra unut.
+Kısayollar
+Uygulama
+Hakkında
+Sanal mikrofon
+Her programda kullan
+Windows'ta varsayılan aygıt ve varsayılan iletişim aygıtı yapar. Oyunlar, tarayıcılar ve aramalar temiz sesini kendiliğinden alır; bağladığın uygulamaları ve sesleri de. MicRouting'den çıkınca gerçek mikrofonun yerine döner.
+Aramalar başka bir mikrofon kullanıyor. Düzeltmek için bunu aç.
+Yalnızca aramalar kullanıyor. Tüm programlar için bunu aç.
+Windows kabul etmedi. Elle yap: Ses ayarları, Kayıt, Varsayılan Aygıt Olarak Ayarla.
+Discord ve OBS için adımlar
+Discord'da Ayarlar'ı, sonra Ses ve Görüntü'yü aç:
+Giriş Aygıtı
+Çıkış Aygıtı
+kulaklığın
+Gürültü Azaltma
+Yok, yoksa Discord ses efektlerini keser
+Giriş Modu
+Ses Etkinliği, ya da ses çalarken tuşunu basılı tut
+Aygıtlar
+Ses yok
+Burada ses yok. Kulaklığını seç.
+Windows bu mikrofonu görüyor ama ses alamıyor. Başka bir program tutuyor olabilir ya da mikrofon erişimi kapalı.
+"Mikrofon erişimi" ve "Masaüstü uygulamalarının mikrofonunuza erişmesine izin verin" açık olmalı.
+Adlar
+Windows'taki ad için boş bırak. Buradaki adlar yalnızca MicRouting'de görünür. Bir uygulamayı ya da mikrofonunu yeniden adlandırmak için Bağlantılar'da adına çift tıkla.
+Orada bir aygıta, sonra Yeniden adlandır'a tıkla. Discord yeni adı gösterir.
+Başka bir program öndeyken ve çoğu oyunda da çalışır. Tuşun ne yapacağını seç, sonra tuşa bas.
+Bu kısayolu kaldır
+Bu tuşu başka bir program kullanıyor. Farklı birini seç.
+Kapalıyken konuşursam uyar
+Bir program dinlerken kulaklığında hafif bir bip ve bir not. Kapatma tuşu da bir sesle yanıt verir. MicRouting, Discord ya da OBS içinde yapılan kapatmayı göremez.
+Stream Deck ve OpenDeck
+İkisi için tek küçük eklenti. Düğmeleri kapalı mısın, kayıtta mısın ya da ses kullanıyor musun gösterir.
+Stream Deck: dosyayı aç. OpenDeck: Eklentiler, sonra Dosyadan yükle. MicRouting açık olmalı.
+Eklenti olmadan
+Düğmenin ne yapacağını seç. Komut kopyalanır; deck'ine yapıştır.
+Bir komut bu adı taşıyamaz. ( ) & % gibi işaretler olmadan yeniden adlandır.
+OpenDeck: Run Command ekle, Key down içine yapıştır ve Show on key'i işaretle. Stream Deck: Sistem, sonra Aç ekle ve yapıştır.
+Dil
+Her zaman hazır
+Windows ile başlat
+Windows bu değişikliğe izin vermedi.
+Windows ile başlat, saatin yanında sessizce
+Pencereyi kapatmak mikrofonunu durdurmaz. Çıkarsan sanal mikrofonu kullanan programlar sessizlik duyar.
+Kayıtlar
+Klasörü değiştir
+Müzik'i kullan
+Küçük
+Standart
+İnce
+Tek kanal, 16 bit. Konuşma için iyi. Saatte yaklaşık 350 MB.
+Stereo, 16 bit, CD gibi. Saatte yaklaşık 700 MB.
+Stereo, 24 bit, sonradan düzenlemek için. Saatte yaklaşık 1 GB.
+Değişiklik bir sonraki kayıtla başlar.
+Ön ayarlar
+Tek tık ön ayarı değiştirir
+Bağlantılar'da bir ön ayara tıklamak onu hemen kullanır.
+Bağlantılar'da tıklamak yalnızca seçer. "Etkinleştir" kullanır.
+Henüz kontrol edilmedi.
+Yeni sürüm aranıyor...
+GitHub yanıt vermedi. İnternetini kontrol et.
+Kuruluyor. Kendiliğinden yeniden açılır.
+Yeni sürümleri kendiliğinden ara
+MicRouting başlarken, sonra 6 saatte bir. Her bakış yaklaşık 10 KB. GitHub'a en yeni sürüm numarasını sorar ve hakkında hiçbir şey göndermez. Güncelle'ye tıklayana kadar hiçbir şey kurulmaz.
+Ses: {}
+Efekt: {}
+"{}" için tuşa bas. Esc iptal eder.
+Kurulumumu kontrol et
+Sanal mikrofon hazır.
+VB-CABLE eksik. Discord'un dinlediği ücretsiz sanal mikrofon.
+VB-CABLE sayfasını aç
+OBS'te eklenti gerekmez: Ayarlar'ı, sonra Ses'i aç ve Mikrofon/Yardımcı Ses olarak {} seç.
+Mikrofon
+Kulaklık
+Windows'ta mikrofon erişimini kontrol et
+Aygıtları Windows'ta yeniden adlandır
+Eklentiyi al
+MicRouting'den çık
+En yeni sürüm sende.
+{} sürümü kurulmaya hazır.
+{} sürümü indiriliyor.
+Şimdi kontrol et
+Yenilikler
+Hazırlan
+Kurulu.
+Ücretsiz sanal mikrofon VB-CABLE'ı kur, sonra bilgisayarı yeniden başlat.
+Mikrofonun
+Mikrofonun kapalı. Aç.
+Arkadaşlarına gitmiyor. Bağlantılar'da kablosunu ve ses düzeyini aç.
+Sesin geliyor.
+Birkaç kelime söyle. Çubuk oynamazsa başka bir mikrofon seç.
+Windows bu mikrofondan ses alamıyor. Başkasını seç ya da mikrofon erişimini kontrol et.
+Bağlı değil. Tak ya da başkasını seç.
+Bağlantılar'da göster
+Bilgisayarının sesi
+Arkadaşlarına gidiyor. Nerede duymak istediğini seç.
+Arkadaşlarına sızmıyor.
+Sanal mikrofondan sonra gelir.
+Sanal mikrofonu kendiliğinden alırlar.
+Discord, oyunlar ve aramalar
+Sanal mikrofonu her programda kullan
+Windows kabul etmedi. Ayarlar'a bak.
+Her şey çalışıyor. Başla
+Kapat
+Bunu Ayarlar'dan yeniden açabilirsin.
+{} hâlâ gerçek mikrofonunu kullanıyor. Onun ayarlarında giriş aygıtı olarak {} seç.
+{} sanal mikrofonu dinliyor.
+Bunu aç ya da Discord'da giriş aygıtı olarak {} seç.
+Ses panosu
+Arkadaşlarına çalmak için bir sese tıkla. Durdurmak için yine tıkla.
+Seslerinin olduğu klasörü seç
+MP3, WAV, FLAC, M4A ve OGG (Vorbis) dosyaları. MicRouting yalnızca okur; asla değiştirmez ya da yüklemez.
+Tüm seslerin düzeyi
+Arkadaşlar duyar
+Ben duyarım
+Ses panosu kartı Bağlantılar'da kapalı, bu yüzden bu sesleri kimse duymaz.
+Sesleri duymayacaksın. Ayarlar'da kulaklığını seç.
+Bu klasörde ses yok
+İçine birkaç MP3 dosyası koy, sonra bu sayfaya dön.
+Bu adda ses yok
+Daha az harf dene.
+Klasör seç
+Başka klasör seç
+Yeni sesleri ara
+Tümünü durdur
+Klasör bulunamadı: {}
+{} seste ara
+Burada yalnızca mikrofonun değişir, uygulamaların ya da seslerin değil.
+Filtreler
+Ton
+Efektler
+Doğal
+Temiz
+Gürültülü oda
+Hepsi kapalı
+Kendi karışımın
+Ortası için çift tıkla
+Sıcaklık
+Sesi dolgunlaştırır
+Kapalı
+Sesini değiştir
+MicRouting yeniden başlayınca Normal'e döner; böylece yanlışlıkla robot sesiyle aramaya girmezsin.
+Video yapılamadı.
+Kendini dinle
+Değişikliklerden sonra
+Bağlı mikrofon yok.
+Ses yok mu? Ayarlar'da kulaklığını seç.
+Konuş ve sürgüleri oynat. Kendini biraz gecikmeli duyarsın.
+Hoparlör değil, kulaklık kullan.
+Ya da kaydet ve karşılaştır
+Önce
+Sonra
+Yeniden kaydet
+Video hazırlanıyor…
+On saniye, önce ve sonra, paylaşmaya hazır. Sen paylaşana kadar bilgisayarında kalır.
+"Made with MicRouting" ile
+Çalınamadı. Ayarlar'da kulaklığını seç.
+Denerken arkadaşların seni duymaz.
+Bunu yalnız sen duyarsın.
+Arkadaşların şimdi bu sesi duyuyor. Burada canlı dinlemek ya da kaydetmek, bitirene kadar onu durdurur.
+Nefesin mi duyuluyor? Mikrofonu ağzının biraz yanına koy.
+Sesin {} dB yükseltiliyor
+Sesin {} dB kısılıyor
+Video kaydedildi: {}
+Dinlemeyi durdur
+Canlı dinle
+Durdur
+5 saniye kaydet
+Video olarak kaydet
+Sanal mikrofonu kur
+Gerçek mikrofon kullanımda
+Mikrofonun kapalı
+Özel konuşuyorsun
+Mikrofon çalışmıyor
+Deneme: kimse duymuyor
+Mikrofonun gönderilmiyor
+Mikrofonun açık
+Kayıt sürüyor
+Durdurup kaydetmek için bu simgeye sağ tıkla.
+MicRouting hâlâ çalışıyor
+Mikrofonun açık kalır. Pencere için bu simgeye tıkla, çıkmak için sağ tıkla.
+Mikrofonunu kontrol et
+Mikrofonun geri geldi
+Arkadaşların seni yeniden duyuyor.
+Mikrofonun değişti
+Mikrofonundan ses gelmiyor
+Arkadaşların seni duymuyor. Neyi kontrol edeceğin MicRouting Ayarlar sayfasında.
+Mikrofonun bağlı değil
+Arkadaşların seni duymuyor.
+Aramada değilken Güncelle'ye tıkla.
+Bu simgeye sağ tıkla ve aramada değilken Güncelle'yi seç.
+Güncelleme olmadı
+Arkadaşların bilgisayarının tüm sesini duyuyor
+Düzeltmek için bu simgeye tıkla.
+Kaydediliyor
+Önce kaydı durdur
+Sonra güncelle.
+Kendi mikrofonunu duyacaksın. Hoparlör değil, kulaklık kullan.
+Arkadaşların bu tarayıcının her sekmesini duyar. MicRouting yeniden başlayınca bu kapanır.
+Yeniden adlandırmak için çift tıkla
+Otomatik
+Windows varsayılan çıkışı
+Kulaklığım
+MicRouting ve güncellemeleri hakkında
+Sanal mikrofonu kullanan her programda ve kayıtlarda sessiz. Discord'da kapatmak yalnızca Discord'u kapatır.
+Kuruluyor
+Kendiliğinden kurulur ve yeniden açılır. Arkadaşların seni birkaç saniye duymaz.
+Bu, VB-CABLE kurulduktan sonra sık olur. Bilgisayarını nerede duymak istediğini seç.
+Windows kabul etmedi. Ses ayarlarında çıkış olarak kulaklığını seç.
+Artık her program sanal mikrofonunu kullanıyor. Gerçek mikrofonun aynı: {}.
+{} çalınamadı. MP3 olarak kaydedip yeniden dene.
+MicRouting {} kullanıyor. Yanlışsa Ayarlar'da kendininkini seç.
+Şimdi kullanılan: {}.
+{} seni duymuyor.
+MicRouting {} hazır
+{} sesi
+Ayarlar kaydedilemedi: {}
+Güncel
+Kontrol ediliyor...
+Sürüm {}
+{} sürümüne güncelle
+{} MB indirildi
+Windows bilgisayarının tüm sesini arkadaşlarına gönderiyor
+İndirilen dosya bozuktu. Yeniden dene.
+Önce kaydı durdur, sonra güncelle.
+Yeni sürüm kuruldu, ama bu kopya hâlâ açık. Ondan çık, sonra MicRouting'i Başlat menüsünden aç.
+Kurulum bitmeden durdu.
+GitHub yanıt vermedi. İnternetini kontrol edip yeniden dene.
+İndirilen dosya doğru olamayacak kadar büyük.
+İndirilen dosya kaydedilemedi: {}
+Windows kurulumu başlatmadı: {}
+GitHub {} hatası verdi. Sonra yeniden dene.
+mikrofonun olduğu gibi
+arkadaşların duyduğu
+MicRouting ile yapıldı, Windows için ücretsiz
+Windows videoyu yapamadı ({}). Windows N'de Media Feature Pack'i kur.
+Arka plan gürültüsü
+Fan, hışırtı, klavye ve mikrofona dokunma
+Nefes ve tuşlar
+Konuşmadığında mikrofonu kısar
+Patlama ve uğultu
+Mikrofona vuran hava ve masa darbeleri
+Oda yankısı
+Boş odayı daha yakın duyurur
+Otomatik düzey
+Kısık sesi yükseltir, yüksek sesi tutar
+Sade
+Sesin olduğu gibi
+Radyo sunucusu
+Derin, yakın ve net
+Sıcak
+Yumuşak ve dolgun
+Net
+Oyunda kolay anlaşılır
+Parlak
+Hafif, daha havalı
+Normal
+Yalnızca temiz sesin
+Kalın
+Daha kalın bir ses
+Canavar
+Çok kalın ve iri
+Daha ince bir ses
+Sincap
+Minik ve hızlı
+Robot
+Tek düze makine sesi
+Uzaylı
+Bu gezegenden değil
+Telsiz
+Eski bir el telsizi
+Yankı
+Dağda bir haykırış
+Bas
+Sesinin derinliği
+Gövde
+Boğuk geliyorsa kıs
+Netlik
+Kelimeler daha net
+Hava
+Parlaklık ve S sesleri
+Şu anki kabloları, ses düzeylerini ve sesi kaydet. Sonra tek tıkla geri getir.
+Kapatmak için tıkla. Kaldırmak için sağ tıkla.
+Açmak için tıkla. Kaldırmak için sağ tıkla.
+Kulaklığımı seç
+Arkadaşların orada. Sanal mikrofondan bağla.
+Arkadaşlarının duyduğunu duyması gereken bir programa sürükle
+Önce sanal mikrofona gönder, sonra sanal mikrofonu bu programa bağla.
+Hâlâ bağladığından başka bir mikrofon kullanıyor. O programda mikrofonu durdurup yeniden başlat. Olmazsa programı kapatıp yeniden aç ya da mikrofonu onun ayarlarında seç.
+Arkadaşlarının duyduğunu duyar.
+Bu programın duyduğu. Yalnız konuşmak için mikrofonuna, arkadaşlarının duyduğunu duyması için {} kartına çek.
+Şu an seni duymuyor
+Ana
+Arkadaşlarının duyduğu her şey buradan geçer. Sesin buraya gelmezse sonraki hiçbir program seni duymaz.
+Sesin buraya gelmiyor
+{} bekleniyor
+{} seni dinliyor, bu yüzden arkadaşların bekliyor. Durunca seni kendiliğinden yeniden duyarlar.
+{} kapalı. Önce kartını aç.
+Seni dinliyor
+Bunu kapattın. Sesin, müzik ve efektler ona gitmez.
+{} hâlâ {} cihazına bağlı, bu yüzden şu an bir şey duymuyor. O programda mikrofonu durdurup bir kez başlat, senin mikrofonunu alır.
+{} artık hiçbir şey duymuyor, {} üzerindeki diğer programlar da. Birini açık tutmak için mikrofonunu doğrudan ona çek.
+Sesi zaten bu mikrofona gidiyor. Önce o kabloyu kaldır.
+Bu mikrofonu duyuyor, yani kendini duyardı.
+Özel
+Kayıttaki ses düzeyi.
+Arkadaşlarım da beni duyar
+Beni duyar
+{} da seni duyuyor
+Gerçek mikrofonunu kullanıyor.
+Şu an görüşmede
+Bu programda biriyle konuşuyorsun, bu yüzden programın sesi arkadaşlarına gitmiyor. Konuşma bitince yeniden gider.
+Hâlâ gerçek mikrofonunu kullanıyor. Bir sonraki arama veya kayıtta arkadaşlarının duyduğunu duyar.
+Kapalı: sesin, müzik ve efektler bu mikrofondaki kimseye gitmez.
+Kapalı: o dinlerken arkadaşların seni duymaz. Açık: arkadaşlarının duyduğunu duyar.
+Bu tarayıcının her sekmesi artık gerçek mikrofonunu alıyor. Başka sekmedeki arkadaşların da seni duyar.

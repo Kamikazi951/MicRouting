@@ -1,4 +1,5 @@
 //! Asks GitHub for a newer version, and installs it when the user says so. The only part that goes online.
+use crate::{lang::t, tr};
 use std::{ffi::c_void, fs, path::PathBuf, process::Command, sync::{Mutex, atomic::{AtomicBool, Ordering::Relaxed}}, time::{Duration, Instant}};
 use windows::{Win32::{Networking::WinHttp::*, Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash}}, core::{HSTRING, PCWSTR, w}};
 
@@ -56,18 +57,18 @@ pub fn install(open: &'static str) {
 fn run(r: &Release, open: &str) -> Result<(), String> {
     let name = format!("MicRouting-Setup-{}.exe", r.version);
     let file = get(&format!("https://github.com/{REPO}/releases/download/v{}/{name}", r.version), LIMIT, |n| *STATE.lock().unwrap() = State::Loading(r.clone(), n))?;
-    if sha256(&file) != r.sha256 { return Err("The download was damaged. Try again.".into()); }
+    if sha256(&file) != r.sha256 { return Err(t("The download was damaged. Try again.").into()); }
     let path = folder().join(&name);
-    fs::create_dir_all(folder()).and_then(|_| fs::write(&path, file)).map_err(|e| format!("Could not save the download: {e}"))?;
-    if RECORDING.load(Relaxed) { return Err("Stop the recording first, then update.".into()); }
+    fs::create_dir_all(folder()).and_then(|_| fs::write(&path, file)).map_err(|e| tr!("Could not save the download: {}", e))?;
+    if RECORDING.load(Relaxed) { return Err(t("Stop the recording first, then update.").into()); }
     *STATE.lock().unwrap() = State::Installing;
-    let end = Command::new(&path).args(["/SILENT", "/NORESTART", "/NOCANCEL", &format!("/RELAUNCH={open}")]).status();
+    let end = Command::new(&path).args(["/SILENT", "/NORESTART", "/NOCANCEL", &format!("/RELAUNCH={}", open)]).status();
     let _ = fs::remove_file(&path);
     match end {
         // Only for a copy that runs from another folder: the installer closes the installed one.
-        Ok(s) if s.success() => Err("The new version is installed, but this copy is still open. Quit it, then open MicRouting from the Start menu.".into()),
-        Ok(_) => Err("The installer stopped before it finished.".into()),
-        Err(e) => Err(format!("Windows did not start the installer: {e}")),
+        Ok(s) if s.success() => Err(t("The new version is installed, but this copy is still open. Quit it, then open MicRouting from the Start menu.").into()),
+        Ok(_) => Err(t("The installer stopped before it finished.").into()),
+        Err(e) => Err(tr!("Windows did not start the installer: {}", e)),
     }
 }
 
@@ -77,7 +78,7 @@ fn newer(answer: &[u8], now: &str) -> Option<Release> {
     let v: serde_json::Value = serde_json::from_slice(answer).ok()?;
     let version = v["tag_name"].as_str()?.strip_prefix('v')?.to_string();
     if number(&version)? <= number(now)? { return None; }
-    let name = format!("MicRouting-Setup-{version}.exe");
+    let name = format!("MicRouting-Setup-{}.exe", version);
     let sha256 = v["assets"].as_array()?.iter().find(|a| a["name"] == name.as_str())?["digest"].as_str()?.strip_prefix("sha256:")?.to_lowercase();
     Some(Release { version, sha256 })
 }
@@ -92,7 +93,7 @@ struct Handle(*mut c_void);
 impl Handle { fn new(h: *mut c_void) -> Result<Self, String> { if h.is_null() { Err(offline()) } else { Ok(Self(h)) } } }
 // SAFETY: closed once, by its only owner.
 impl Drop for Handle { fn drop(&mut self) { unsafe { let _ = WinHttpCloseHandle(self.0); } } }
-fn offline() -> String { "GitHub did not answer. Check your internet and try again.".into() }
+fn offline() -> String { t("GitHub did not answer. Check your internet and try again.").into() }
 /// Windows' own HTTPS, which checks certificates and uses the PC's proxy. A redirect away from HTTPS is refused.
 fn get(url: &str, limit: usize, mut progress: impl FnMut(usize)) -> Result<Vec<u8>, String> {
     let (host, path) = url.strip_prefix("https://").and_then(|u| u.split_once('/')).ok_or("Not an HTTPS address")?;
@@ -106,7 +107,7 @@ fn get(url: &str, limit: usize, mut progress: impl FnMut(usize)) -> Result<Vec<u
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|_| offline())?;
         let (mut status, mut len) = (0u32, 4u32);
         WinHttpQueryHeaders(request.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, PCWSTR::null(), Some((&raw mut status).cast()), &mut len, std::ptr::null_mut()).map_err(|_| offline())?;
-        if status != 200 { return Err(format!("GitHub answered with error {status}. Try again later.")); }
+        if status != 200 { return Err(tr!("GitHub answered with error {}. Try again later.", status)); }
         let mut all = vec![];
         let mut part = vec![0u8; 64 << 10];
         loop {
@@ -114,7 +115,7 @@ fn get(url: &str, limit: usize, mut progress: impl FnMut(usize)) -> Result<Vec<u
             WinHttpReadData(request.0, part.as_mut_ptr().cast(), part.len() as u32, &mut n).map_err(|_| offline())?;
             if n == 0 { return Ok(all); }
             all.extend_from_slice(&part[..n as usize]);
-            if all.len() > limit { return Err("The download is too big to be right.".into()); }
+            if all.len() > limit { return Err(t("The download is too big to be right.").into()); }
             progress(all.len());
         }
     }

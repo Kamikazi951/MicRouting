@@ -30,6 +30,7 @@
         "Keypad"
       ],
       "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "inspector.html",
       "States": [
         {
           "Name": "Mic on",

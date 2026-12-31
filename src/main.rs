@@ -7,6 +7,7 @@ mod engine;
 mod fx;
 mod graph;
 mod icons;
+mod lang;
 mod pick;
 mod queue;
 mod recorder;

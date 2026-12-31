@@ -1,0 +1,480 @@
+No sound reached the recorder.
+Your friends would hear themselves.
+You already hear this app.
+This source is gone.
+Windows keeps F12 for itself. Choose another key.
+Windows needs this key. Choose another one.
+Hold Ctrl or Alt with it, or you could not type that key any more.
+Stop and save recording
+Stop all sounds
+Back to normal voice
+Mute my mic
+Unmute my mic
+Open MicRouting
+Quit (your virtual mic goes silent)
+Key {}
+Preset: {}
+Update to {} (your mic stops for a moment)
+New preset
+Keep the wires, volumes and voice you have now.
+Save
+Undo
+Bring back what you had before.
+Settings explains where to paste it.
+Copied. Now paste it in your deck.
+Name and icon
+The setup inside it stays as it is.
+Keeps your wires, volumes and voice as they are now.
+Name, like Gaming
+Cancel
+Done
+Save preset
+Your setup is back
+Friends hear every tab of your browser.
+{} is in use, with changes. Click to go back to how it was saved. Right-click for more.
+{} is in use. Right-click to edit it.
+Switch to {}. Right-click to edit it.
+Pick {}. Right-click to edit it.
+Set as active
+Keep what you changed in {}.
+Bring back the preset {}.
+Bring back {} as it was saved before.
+Saved in {}.
+Save what I have now here
+Copy for Stream Deck
+Delete
+You already have a preset named {}.
+MicRouting is updating. Record when it opens again.
+What you chose to record is switched off or at 0% in Routing.
+ and 
+Nothing to record yet. Switch on a sound under What to record.
+Nothing was kept
+Switch on "Keep the last 30 seconds" in Recorder first.
+Could not save the last seconds
+Recording stopped
+Recording saved
+Recorder
+Record your friends, your mic or any app. Sound only, no video.
+No sound is reaching the recorder.
+Muting in Discord does not stop this recording of your mic.
+Tell your friends before you record them.
+Keep the last 30 seconds
+Something funny just happened? Save it after it happened. Uses about 6 MB more memory.
+Stays in memory until you save. Tell your friends that you keep it. Set a key for it in Settings.
+What to record
+off in Routing
+Your recordings
+This folder is not there now. Plug in its drive, or choose another one in Settings.
+Nothing yet
+Your recordings will show up here.
+Play
+Older ones are in the folder.
+Could not record: {}
+Recording, but {} is not connected now.
+Recording {}. Tell your friends first.
+Saved the last {} seconds
+{}. What came before is saved.
+Stop and save
+In this file: {}
+Chosen, but not connected now: {}
+NOT in this file: {}
+Record
+Save the last 30 seconds
+Not kept: {}
+Record {}
+Add an app
+Open folder
+Routing
+Drag from a dot to connect. Drag a card to move it.
+For programs that listen to you, such as Claude Code, Codex, ChatGPT, WhatsApp, Telegram or Zoom. While one listens to you, your friends do not hear you.
+Put every card back in line.
+Drag to an output
+Using sound now:
+Add it to the map
+Muted only in MicRouting
+{} still hears you
+Muted: nobody hears you
+Silent in every program that uses the virtual mic, and in recordings.
+Change it in Voice.
+No sound from this mic
+See Settings for what to check.
+Not connected
+Choose another mic in Settings.
+Windows blocks this app
+Windows does not let other programs hear this app.
+Connecting…
+Waiting for Windows to share this app's sound.
+Closed
+Connects by itself when you open it.
+Lower while you talk
+Playing
+Quiet
+On. Click to silence everywhere.
+Off. Click to turn on.
+Lower it while I talk
+Friends hear it more quietly while you speak. What you hear does not change.
+How loud every sound is.
+How loud others hear it. What you hear does not change.
+Restart its mic
+Only it hears you
+Friends hear you again when it stops listening. Music and sounds you wired go on.
+Ready
+When it starts listening, your friends stop hearing your mic. When it stops, they hear you again.
+Not set up. Click here
+No sound. Choose one
+Only you hear this
+the Windows default output
+Talk in private
+While the program you choose listens to you, your friends do not hear you.
+Uses a mic now
+Often used to talk
+Other open programs
+Playing sound now
+Can play sound
+Not here? Play a sound in it, or type its name above.
+Tidy up
+{} plays straight into the virtual mic, so your friends hear it. In {}, choose your headphones as output.
+{} listens to your real mic, so friends do not hear your filters, effects or sounds, and the mute button here does not reach it. In {}, choose {} as the input device.
+{} voice is on
+Paused: it opened {}
+{} was opened from here, so its sound would go along. Close {} and open it from the Start menu.
+Send to {}
+{} on
+Rename
+Connect to {}
+Filters and effects
+Choose mic
+Open soundboard
+Remove
+{} is listening
+{} apps are listening
+The virtual mic: what Discord, games and calls hear. They list it as {}. Click for the steps.
+Not a mic: what you wire here plays in your ears. Now: {}. Click to change it.
+Search
+{} is off
+Mute or unmute my mic
+Start or stop recording
+Mute
+Last 30 s
+Stop sounds
+Preset
+Voice
+Sound
+Settings
+Set these once, then forget them.
+Hotkeys
+App
+About
+Virtual mic
+Use it in every program
+Sets it as Default Device and Default Communication Device in Windows. Games, browsers and calls then get your cleaned voice by themselves. They also get the apps and sounds you wire to it. When you quit MicRouting, your real mic takes its place back.
+Now calls use another mic. Switch this on to fix it.
+Now only calls use it. Switch this on for every program.
+Windows did not accept this. Set it by hand: Sound settings, Recording, Set as Default Device.
+Steps for Discord and OBS
+In Discord, open Settings, then Voice & Video:
+Input Device
+Output Device
+your headphones
+Noise Suppression
+None, or Discord will cut your sound effects
+Input Mode
+Voice Activity, or hold your key while a sound plays
+Devices
+No sound
+No sound here. Choose your headphones.
+Windows shows this mic but gives no sound from it. Another program may keep it for itself, or mic access is off.
+Both "Microphone access" and "Let desktop apps access your microphone" must be on.
+Names
+Leave a name empty to use the one from Windows. Names you type here show only in MicRouting. To rename an app or your mic, double-click its name in Routing.
+Click a device there, then Rename. Discord shows the new name.
+Work while another program is in front, also in most games. Choose what the key does, then press it.
+Remove this hotkey
+Another program uses this key. Choose a different one.
+Tell me when I talk while muted
+A soft beep in your headphones and a note, when a program is listening. A mute key also answers with a tone. MicRouting cannot see a mute made inside Discord or OBS.
+Stream Deck and OpenDeck
+One small plugin for both. Its buttons show when you are muted, recording or using a voice.
+Stream Deck: open the file. OpenDeck: Plugins, then Install from file. MicRouting must be running.
+Without the plugin
+Choose what the button does. The command is copied; paste it in your deck.
+A command cannot carry this name. Rename it without signs like ( ) & %.
+OpenDeck: add Run Command, paste it in Key down, and tick Show on key. Stream Deck: add System, then Open, and paste it.
+Language
+Always ready
+Start with Windows
+Windows did not allow this change.
+Start with Windows, quietly beside the clock
+Closing the window keeps your mic working. If you quit, programs that use the virtual mic hear silence.
+Recordings
+Change folder
+Use Music
+Small
+Standard
+High
+One channel, 16-bit. Good for voices. About 350 MB an hour.
+Stereo, 16-bit, like a CD. About 700 MB an hour.
+Stereo, 24-bit, for editing later. About 1 GB an hour.
+A change here starts with the next recording.
+Presets
+One click switches the preset
+In Routing, a click on a preset uses it at once.
+In Routing, a click only picks a preset. "Set as active" uses it.
+Not checked yet.
+Looking for a new version...
+GitHub did not answer. Check your internet.
+Installing. It opens again by itself.
+Look for new versions by itself
+When MicRouting starts, then every 6 hours. One look is about 10 KB. It asks GitHub for the newest version number and sends nothing about you. Nothing is installed until you click Update.
+Voice: {}
+Sound: {}
+Press the key for "{}". Esc cancels.
+Check my setup
+The virtual mic is ready.
+VB-CABLE is missing. It is the free virtual mic that Discord listens to.
+Open the VB-CABLE page
+In OBS, no plugin is needed: open Settings, then Audio, and choose {} as Mic/Auxiliary Audio.
+Microphone
+Headphones
+Check mic access in Windows
+Rename devices in Windows
+Get the plugin
+Quit MicRouting
+You have the newest version.
+Version {} is ready to install.
+Getting version {}.
+Check now
+What is new
+Get ready
+Installed.
+Install VB-CABLE, the free virtual mic, then restart the PC.
+Your mic
+You are muted. Unmute your mic.
+It is not sent to your friends. In Routing, switch on its wire and its volume.
+Your voice comes in.
+Say a few words. If the bar does not move, choose another mic.
+Windows gives no sound from this mic. Choose another one, or check mic access.
+Not connected. Plug it in, or choose another one.
+Show it in Routing
+Your PC's sound
+It goes to your friends. Choose where you want to hear it.
+It does not leak to your friends.
+Comes after the virtual mic.
+They get the virtual mic by themselves.
+Discord, games and calls
+Use the virtual mic in every program
+Windows did not accept this. See Settings.
+Everything works. Start
+Close
+You can open this again in Settings.
+{} still uses your real mic. In its settings, choose {} as input device.
+{} listens to the virtual mic.
+Switch this on, or choose {} as input device in Discord.
+Soundboard
+Click a sound to play it to your friends. Click again to stop it.
+Choose the folder with your sounds
+MP3, WAV, FLAC, M4A and OGG (Vorbis) files. MicRouting only reads them; it never changes or uploads them.
+Volume of every sound
+Friends hear it
+I hear it
+The Soundboard card is off in Routing, so nobody hears these sounds.
+You will not hear the sounds. Choose your headphones in Settings.
+No sounds in this folder
+Put some MP3 files in it, then come back to this page.
+No sound has this name
+Try fewer letters.
+Choose a folder
+Choose another folder
+Look for new sounds
+Stop all
+Folder not found: {}
+Search {} sounds
+Only your mic changes here, never your apps or sounds.
+Filters
+Tone
+Effects
+Natural
+Clean
+Noisy room
+All off
+Your own mix
+Double-click for the middle
+Warmth
+Makes a thin mic bigger
+Off
+Change your voice
+Goes back to Normal when MicRouting starts again, so you never join a call as a robot by accident.
+The video could not be made.
+Hear yourself
+After changes
+No mic connected.
+No sound? Choose your headphones in Settings.
+Talk and move the sliders. You hear yourself a moment late.
+Use headphones, not speakers.
+Or record and compare
+Before
+After
+Record again
+Making the video…
+Ten seconds, before and then after, ready to post. It stays on your PC until you share it.
+With "Made with MicRouting"
+Could not play. Choose your headphones in Settings.
+Friends do not hear you while you test.
+Only you hear this.
+Friends hear this voice now. Listening live or recording here stops that until you finish.
+Loud breath? Put the mic a little to the side of your mouth.
+Raising you {} dB now
+Holding you back {} dB now
+Video saved: {}
+Stop listening
+Listen live
+Stop
+Record 5 seconds
+Save as a video
+Set up virtual mic
+Real mic is in use
+You are muted
+Talking in private
+Mic not working
+Testing: nobody hears you
+Your mic is not sent
+Your mic is on
+Still recording
+Right-click this icon to stop and save.
+MicRouting is still working
+Your mic goes on. Click this icon to open the window, right-click it to quit.
+Check your mic
+Your mic is back
+Friends hear you again.
+Your mic changed
+Your mic gives no sound
+Friends cannot hear you. MicRouting's Settings page shows what to check.
+Your mic is not connected
+Friends cannot hear you.
+Click Update when you are not in a call.
+Right-click this icon and choose Update when you are not in a call.
+The update did not work
+Friends hear all your PC's sound
+Click this icon to fix it.
+Recording
+Stop the recording first
+Then update.
+You will hear your own mic. Use headphones, not speakers.
+Friends hear every tab of this browser. This switches off when MicRouting restarts.
+Double-click to rename
+Automatic
+Windows default output
+My headphones
+About MicRouting and its updates
+Silent in every program that uses the virtual mic, and in recordings. Muting in Discord mutes only Discord.
+Installing
+Installs by itself and opens again. Friends do not hear you for a few seconds.
+This often happens after installing VB-CABLE. Choose where you want to hear your PC.
+Windows did not accept this. In Sound settings, choose your headphones as output.
+Every program now uses your virtual mic. Your real mic stays: {}.
+Could not play {}. Save it as MP3 and try again.
+MicRouting uses {}. If that is the wrong one, choose yours in Settings.
+Now using {}.
+{} cannot hear you.
+MicRouting {} is ready
+{} voice
+Could not save settings: {}
+Up to date
+Checking...
+Version {}
+Update to {}
+Downloading {} MB
+Windows sends all your PC's sound to your friends
+The download was damaged. Try again.
+Stop the recording first, then update.
+The new version is installed, but this copy is still open. Quit it, then open MicRouting from the Start menu.
+The installer stopped before it finished.
+GitHub did not answer. Check your internet and try again.
+The download is too big to be right.
+Could not save the download: {}
+Windows did not start the installer: {}
+GitHub answered with error {}. Try again later.
+the mic as it is
+what friends hear
+Made with MicRouting, free for Windows
+Windows could not make the video ({}). On Windows N, install the Media Feature Pack.
+Background noise
+Fan, hiss, keyboard and touching the mic
+Breath and keys
+Lowers the mic when you are not talking
+Pops and rumble
+Air hitting the mic and desk bumps
+Room echo
+Makes an empty room sound closer
+Auto volume
+Raises a quiet voice, holds back a loud one
+Plain
+Your voice as it is
+Radio host
+Deep, close and clear
+Warm
+Soft and full
+Clear
+Easy to follow in a game
+Bright
+Light, with more air
+Normal
+Just your cleaned voice
+Deep
+A lower voice
+Monster
+Very low and big
+A higher voice
+Chipmunk
+Tiny and fast
+Robot
+One flat machine tone
+Alien
+Not from this planet
+Radio
+An old walkie-talkie
+Echo
+A mountain shout
+Bass
+How deep you sound
+Body
+Lower it if you sound boxy
+Clarity
+Easier to follow words
+Air
+Sparkle and S sounds
+Save the wires, volumes and voice you have now. Then bring them back with one click.
+Click to turn it off. Right-click to remove.
+Click to turn it on. Right-click to remove.
+Choose my headphones
+Your friends are there. Connect it from the virtual mic.
+Drag to a program that should hear what friends hear
+Send it to the virtual mic, then connect the virtual mic to this program.
+It still uses another mic than the one you wired. Stop its mic and start it again. If that does not help, close the program and open it again, or choose the mic in its own settings.
+It hears what friends hear.
+What this program hears. Pull it to your microphone to talk to it alone, or to {} so it hears what friends hear.
+Does not hear you now
+Main
+Everything your friends hear passes through here. When your voice does not get here, no program after it hears you.
+Your voice does not get here
+Waiting for {}
+{} is listening to you, so your friends wait. They hear you again by themselves when it stops.
+{} is off. Turn on its card first.
+Listens to you
+You turned it off. Your voice, music and sounds do not go to it.
+{} is still connected to {}, so it hears nothing now. Stop its mic and start it once, and it takes your microphone.
+{} hears nothing now, and no other program on {} does. To keep one, pull your microphone straight into it.
+It plays into this mic already. Remove that wire first.
+It hears this mic, so it would hear itself.
+Private
+How loud it is in the recording.
+Friends hear me too
+It hears me
+{} hears you too
+It has your real microphone open.
+In a talk now
+You talk with someone in this program, so friends do not get its sound. It goes on when the talk ends.
+It still has your real microphone. From its next call or recording it hears what friends hear.
+Off: your voice, music and sounds go to nobody on this mic.
+Off: friends do not hear you while it listens. On: it hears what friends hear.
+Every tab of this browser now gets your real mic. Friends in another tab hear you too.

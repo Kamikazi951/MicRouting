@@ -1,5 +1,5 @@
 //! The audio side: one capture thread per stream, one mixer clocked by the virtual cable.
-use crate::{apps, default_mic, dsp::{CleanSettings, Cleaner, FRAME, Limiter}, fx::{Effect, Fx}, graph::{Graph, Kind, OUTPUTS, Output, Quality, is_voice_app, same_app}, queue::{Reader, push, queue}, recorder::{self, Recording}, soundboard::{self, Sound}};
+use crate::{apps, default_mic, dsp::{CleanSettings, Cleaner, FRAME, Limiter}, fx::{Effect, Fx}, lang::t, graph::{Graph, Kind, OUTPUTS, Output, Quality, Source, is_browser, is_voice_app, listens, same_app, same_file}, queue::{Reader, push, queue}, recorder::{self, Recording}, soundboard::{self, Sound}};
 use rtrb::{Consumer, Producer};
 use std::{collections::VecDeque, error::Error, path::{Path, PathBuf}, sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering::Relaxed}, mpsc}, thread, time::{Duration, Instant}};
 use wasapi::*;
@@ -52,7 +52,10 @@ pub struct Slot { id: u32, gains: [F32; 3], pub peak: F32, pub live: AtomicBool,
     pub guessed: AtomicBool,
     /// Name of a program this one opened, whose sound cannot be separated from it.
     pub paused: Mutex<Option<String>>,
+    /// The program is in a talk itself, so its sound is somebody's answer and not for friends.
+    pub call: AtomicBool,
     duck: AtomicBool,
+    mic: bool,
     stop: AtomicBool }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -78,6 +81,8 @@ pub struct Shared {
     voice_set: Mutex<(CleanSettings, Effect)>,
     /// Friends hear the mic now, so music makes room for it.
     mic_out: AtomicBool,
+    /// A program the user talks to alone listens now, so friends get no mic.
+    hush: Arc<AtomicBool>,
     /// What went to the recorder last; none when the user does not want it kept.
     last: Mutex<Option<VecDeque<i16>>>,
     preview: AtomicU8, preview_audio: Mutex<Vec<f32>>, pub preview_before: AtomicBool, preview_at: AtomicU32, preview_run: AtomicU32, pub preview_failed: AtomicBool,
@@ -110,19 +115,23 @@ impl Engine {
                 thread::sleep(Duration::from_secs(1));
             }
         });
-        Self { shared, apps: apps::watch(), slots: vec![], tx, recording: None, sounds: vec![], listen: false, testing: false, keeping: false }
+        let apps = apps::watch(shared.hush.clone());
+        Self { shared, apps, slots: vec![], tx, recording: None, sounds: vec![], listen: false, testing: false, keeping: false }
     }
     /// Makes the engine match the graph. Cheap; call after every change.
     pub fn sync(&mut self, g: &Graph) {
-        *self.apps.cards.lock().unwrap() = g.sources.iter().filter_map(|s| match &s.kind { Kind::App { exe } => Some(exe.clone()), _ => None }).collect();
+        *self.apps.cards.lock().unwrap() = g.sources.iter().filter_map(|s| match &s.kind { Kind::App { exe } => Some(exe.clone()), _ => None }).chain(g.inputs.iter().map(|i| i.exe.clone())).collect();
+        *self.apps.private.lock().unwrap() = g.inputs.iter().filter(|i| !i.gone && !i.cable).map(|i| i.exe.clone()).collect();
+        // A program that is off the map and not recorded costs nothing.
+        let needed = |s: &Source| g.shown(s) || g.wires.iter().any(|w| w.from == s.id && w.on);
         self.slots.retain(|(kind, slot)| {
-            let keep = g.source(slot.id).is_some_and(|s| s.kind == *kind);
+            let keep = g.source(slot.id).is_some_and(|s| s.kind == *kind && needed(s));
             if !keep { slot.stop.store(true, Relaxed); }
             keep
         });
-        for s in &g.sources {
+        for s in g.sources.iter().filter(|s| needed(s)) {
             if !self.slots.iter().any(|(_, x)| x.id == s.id) {
-                let slot = Arc::new(Slot { id: s.id, ..Default::default() });
+                let slot = Arc::new(Slot { id: s.id, mic: matches!(s.kind, Kind::Mic { .. }), ..Default::default() });
                 let (k, a, sh, tx, apps) = (s.kind.clone(), slot.clone(), self.shared.clone(), self.tx.clone(), self.apps.clone());
                 thread::spawn(move || { real_time(); match k { Kind::Mic { device } => mic(&device, &a, &sh, &tx), Kind::App { exe } => app(&exe, &a, &tx, &apps), Kind::Sounds { .. } => a.live.store(true, Relaxed) } });
                 self.slots.push((s.kind.clone(), slot));
@@ -174,7 +183,7 @@ impl Engine {
     /// Writes what was kept to a file and starts again from nothing. Gives how many seconds there were.
     pub fn save_last(&self, folder: &Path, stamp: &str) -> Result<usize, String> {
         let x = self.swap_last(Some(VecDeque::with_capacity(LAST))).unwrap_or_default();
-        if x.iter().all(|v| *v == 0) { return Err("No sound reached the recorder.".into()); }
+        if x.iter().all(|v| *v == 0) { return Err(t("No sound reached the recorder.").into()); }
         let r = recorder::save_clip(folder, stamp, &x).map(|_| (x.len() + 48000) / 96000);
         if r.is_err() { self.swap_last(Some(x)); } // try again after making room on the disk
         r
@@ -191,6 +200,14 @@ impl Engine {
         })
     }
 
+    /// Which mic a running program gets when it asks for the default one: a real one by name, ours (`CABLE`), or the usual one again.
+    pub fn own_mic(&self, pids: Vec<u32>, mic: Option<String>) -> thread::JoinHandle<()> {
+        thread::spawn(move || {
+            let _ = initialize_mta().ok();
+            let id = match &mic { Some(m) => match if m == CABLE { cable(Direction::Capture) } else { find_device(Direction::Capture, m).or_else(|_| find_device(Direction::Capture, "")) }.and_then(|d| Ok(d.get_id()?)) { Ok(id) => Some(id), Err(_) => return }, None => None };
+            for p in pids.into_iter().filter(|p| !crate::apps::shared_web_view(*p)) { let _ = default_mic::set_for(p, id.as_deref()); } // the card says when a program still uses another mic
+        })
+    }
     pub fn set_default_output(&self, name: String) {
         let s = self.shared.clone();
         thread::spawn(move || {
@@ -399,6 +416,10 @@ fn app(exe: &str, slot: &Arc<Slot>, tx: &mpsc::Sender<Msg>, apps: &apps::Shared)
     while !slot.stop.load(Relaxed) {
         let (snap, cards) = (apps.get(), apps.cards.lock().unwrap().clone());
         let me = snap.apps.iter().find(|a| a.exe.eq_ignore_ascii_case(exe)).or_else(|| snap.apps.iter().find(|a| same_app(&a.exe, exe)));
+        // A game keeps the mic open for as long as it runs, so there an open mic does not mean a talk.
+        let private = apps.private.lock().unwrap().iter().any(|p| same_file(p, exe));
+        let talks = snap.mic_users.iter().any(|u| (private || u.cable && (is_browser(exe) || listens(exe))) && same_file(&u.exe, exe));
+        slot.call.store(talks || apps.talking.lock().unwrap().as_ref().is_some_and(|e| same_file(e, exe)), Relaxed);
         // Capturing a launcher also captures what it opened: never friends' voices, never a program with its own card.
         let mixed = |pid: u32| me.and_then(|a| a.children.iter().find(|(t, c)| *t == pid && (is_voice_app(c) || cards.iter().any(|x| same_app(x, c)))));
         let all = me.map_or(&[][..], |a| &a.targets);
@@ -497,13 +518,13 @@ impl Mix {
         let n = frames * 2;
         self.one.resize(n, 0.);
         for b in &mut self.bus { b.clear(); b.resize(n, 0.); }
-        let low = self.duck.run(sh.voice.get() > 0.6 && sh.mic_out.load(Relaxed), frames as f32 / 48000.);
+        let low = self.duck.run(sh.voice.get() > 0.6 && sh.mic_out.load(Relaxed) && !sh.hush.load(Relaxed), frames as f32 / 48000.);
         for s in &mut self.strips {
             s.feed.pull(&mut self.one);
             let stopped = s.feed.stopped();
             hold(&s.slot.peak, peak(&self.one));
             for (i, bus) in self.bus.iter_mut().enumerate() {
-                let (from, to) = (s.gain[i], if stopped { 0. } else { s.slot.gains[i].get() * if i == 0 && s.slot.duck.load(Relaxed) { low } else { 1. } });
+                let (from, to) = (s.gain[i], if stopped || (i == 0 && (s.slot.call.load(Relaxed) || s.slot.mic && sh.hush.load(Relaxed))) { 0. } else { s.slot.gains[i].get() * if i == 0 && s.slot.duck.load(Relaxed) { low } else { 1. } });
                 s.gain[i] = to;
                 if from == 0. && to == 0. { continue; }
                 let step = (to - from) / frames as f32; // fade over the block, so switching never clicks
@@ -636,6 +657,28 @@ mod tests {
         assert!(m.bus[0][0] > 0.49 && m.bus[0][959].abs() < 1e-3 && m.bus[0].windows(4).all(|w| (w[0] - w[2]).abs() < 0.01));
         m.block(&sh, 480);
         assert_eq!((m.strips.len(), Arc::strong_count(&s)), (0, 1));
+    }
+    #[test]
+    fn a_private_talk_keeps_the_mic_from_friends_only() {
+        let (tx, rx) = mpsc::channel();
+        let (mut m, sh) = (Mix::new(rx), Shared::default());
+        let mut last = None;
+        for mic in [true, false] {
+            let (slot, (mut p, c)) = (Arc::new(Slot { mic, ..Default::default() }), rtrb::RingBuffer::new(96000));
+            while p.push(if mic { 0.25 } else { 0.5 }).is_ok() {}
+            for i in [0, 2] { slot.gains[i].set(1.); }
+            last = Some(slot.clone());
+            tx.send(Msg::Stream(slot, Feed::Sound(c, Arc::new(Sound { path: "x".into(), stop: false.into(), failed: false.into() }), 0))).unwrap();
+        }
+        let mut go = || { for _ in 0..3 { m.block(&sh, 480); } (m.bus[0][959], m.bus[2][959]) };
+        assert_eq!(go(), (0.75, 0.75));
+        sh.hush.store(true, Relaxed);
+        assert_eq!(go(), (0.5, 0.75), "friends keep the music, the recording keeps the voice");
+        last.as_ref().unwrap().call.store(true, Relaxed); // the music comes from the browser the user talks to
+        assert_eq!(go(), (0., 0.75), "nor do friends hear the answers");
+        last.unwrap().call.store(false, Relaxed);
+        sh.hush.store(false, Relaxed);
+        assert_eq!(go(), (0.75, 0.75));
     }
     #[test]
     fn music_steps_back_while_the_user_talks_and_the_last_seconds_are_kept() {

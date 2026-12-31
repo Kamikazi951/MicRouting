@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MicRouting: free soundboard and voice changer for Discord</title>
+<meta name="description" content="A free Windows app for gamers and streamers: soundboard, real-time voice changer, keyboard noise removal, and music through your mic on Discord, in games and in OBS.">
+<meta property="og:title" content="Your friends hear your keyboard. Now they don’t.">
+<meta property="og:description" content="For gamers, streamers and Discord: a clean voice, a soundboard, a voice changer and your music in one mic. Free and open source, for Windows 11.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://kamikazi951.github.io/MicRouting/film.jpg">
+<meta property="og:url" content="https://kamikazi951.github.io/MicRouting/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#a396ff">
+<link rel="canonical" href="https://kamikazi951.github.io/MicRouting/">
+<link rel="icon" href="icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"MicRouting","description":"A free soundboard, real-time voice changer, noise removal and audio mixer for Discord, games, calls and streams, in one virtual mic.","operatingSystem":"Windows 11","applicationCategory":"MultimediaApplication","url":"https://kamikazi951.github.io/MicRouting/","image":"https://kamikazi951.github.io/MicRouting/film.jpg","license":"https://github.com/Kamikazi951/MicRouting/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Head; src: url(inter.woff2) format("woff2"); font-weight: 850; font-display: swap; }
+:root { --violet: #a396ff; --ink: #08070b; --card: #18171f; --field: #292734; --edge: #262430; --text: #eeeef2; --dim: #b4b4be; --blue: #5cbeff; --green: #69d68c; --amber: #ffc45c; --out: cubic-bezier(.16,1,.3,1); }
+* { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
+html { scroll-behavior: smooth; scrollbar-color: var(--field) var(--ink); }
+body { background: var(--ink); color: var(--text); font: 18px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--ink); color: var(--violet); }
+.black ::selection { background: var(--violet); color: var(--ink); }
+a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1.5px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.black :focus-visible, .panel :focus-visible { outline-color: var(--violet); }
+.wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+svg.i { width: 1em; height: 1em; fill: currentColor; flex: none; }
+h1, h2, .big { font-family: Head, "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 850; letter-spacing: -.04em; word-spacing: .05em; line-height: .98; text-wrap: balance; }
+h1 { font-size: clamp(2.75rem, min(7.4vw, 11vh), 6rem); }
+h2 { font-size: clamp(2.25rem, 5vw, 4rem); }
+h3 { font-size: 1.375rem; line-height: 1.3; font-weight: 600; }
+.lead { font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.5; max-width: 38em; text-wrap: pretty; }
+
+/* ---------- violet: the noise, and the switch that stops it ---------- */
+.violet { background: var(--violet); color: var(--ink); }
+.hero { min-height: min(100svh, 1100px); display: flex; flex-direction: column; overflow: hidden; }
+.top { display: flex; align-items: center; gap: 12px; padding-block: 24px; font-weight: 600; }
+.top img { width: 40px; height: 40px; }
+.top nav { margin-left: auto; display: flex; gap: 32px; font-size: 1rem; }
+.top nav a { text-decoration: none; padding-block: 8px; } .top nav a:hover { text-decoration: underline; }
+.say .lead { margin-top: clamp(16px, 2.6vh, 24px); max-width: 32em; }
+.say { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 32px 64px; align-items: end; padding-block: clamp(24px, 6vh, 72px) 32px; }
+h1 span { display: block; }
+#now { transition: opacity .25s, filter .35s var(--out); }
+.off #now { opacity: .3; filter: blur(6px); }
+.get { margin-top: clamp(20px, 3.4vh, 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.btn { display: inline-flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 28px; border-radius: 18px; background: var(--ink); color: #fff; font-size: 1.25rem; font-weight: 600; line-height: 1.2; text-decoration: none; transition: transform .3s var(--out), background-color .15s; }
+.btn svg { font-size: 1.5rem; }
+.btn:hover { background: var(--field); } .btn:active { transform: scale(.96); transition-duration: .06s; }
+.black .btn { background: var(--violet); color: var(--ink); } .black .btn:hover { background: #b9afff; }
+.btn.line { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentColor; } .btn.line:hover { background: rgb(8 7 11 / .1); }
+.fine { font-size: 1rem; line-height: 1.45; }
+.panel { background: var(--card); color: var(--text); border-radius: 28px; }
+.filter { padding: 24px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 16px; align-items: center; text-align: left; width: 100%; }
+.filter > svg { grid-row: span 2; font-size: 2rem; color: var(--violet); }
+.filter b { font-weight: 600; font-size: 1.125rem; line-height: 1.3; } .filter small { grid-column: 2; font-size: .9375rem; line-height: 1.35; color: var(--dim); }
+.tg { grid-row: span 2; grid-column: 3; grid-row-start: 1; width: 68px; height: 38px; border-radius: 19px; background: #4a4a55; position: relative; transition: background-color .2s; }
+.tg::after { content: ""; position: absolute; left: 5px; top: 5px; width: 28px; height: 28px; border-radius: 50%; background: #c9c9d1; transition: transform .35s var(--out), background-color .2s; }
+[aria-checked=true] .tg { background: var(--violet); } [aria-checked=true] .tg::after { transform: translateX(30px); background: var(--ink); }
+.bar { grid-column: 1 / -1; margin-top: 16px; height: 14px; border-radius: 7px; background: var(--field); overflow: hidden; }
+.bar::after { content: ""; display: block; height: 100%; border-radius: 7px; background: #8a80d6; transform: translateX(-100%); transition: transform .6s var(--out); } [aria-checked=true] .bar::after { transform: none; }
+#bars { display: block; width: 100%; height: clamp(64px, 14vh, 170px); }
+.keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; padding: 0 8px; background: linear-gradient(transparent 40%, var(--ink) 40%); }
+.key { height: clamp(64px, 11vh, 104px); padding-top: 14px; border-radius: 16px 16px 0 0; background: var(--field); color: #fff; font: 600 1.375rem/1 "Segoe UI", system-ui, sans-serif; display: grid; justify-items: center; align-items: start; box-shadow: inset 0 3px 0 #45434e; touch-action: manipulation; user-select: none; transition: transform .16s var(--out); }
+.key.down { transform: translateY(14px); transition-duration: .04s; }
+
+/* ---------- black: the film, then the map ---------- */
+section { padding-block: clamp(80px, 12vw, 144px); }
+video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 28px; margin-top: 40px; background: var(--card); }
+#film { padding-bottom: 0; }
+.how .lead { margin-top: 24px; color: var(--dim); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 48px; }
+.pick button { min-height: 48px; padding: 8px 20px; border-radius: 14px; background: var(--field); font-weight: 600; font-size: 1.0625rem; transition: background-color .15s, color .15s; }
+.pick button:hover { background: #393648; } .pick button[aria-pressed=true] { background: var(--violet); color: var(--ink); }
+#hear { margin: 32px 0 40px; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1.2; letter-spacing: -.03em; min-height: 2.4em; text-wrap: balance; }
+#hear em { font-style: normal; color: var(--violet); } #hear i { font-style: normal; color: var(--green); }
+.map { position: relative; display: grid; grid-template-columns: 290px 1fr 290px 1fr 270px; grid-template-rows: repeat(3, 112px); gap: 24px 0; }
+.map svg.w { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.w path { fill: none; stroke-width: 3; transition: stroke .2s, stroke-opacity .2s; }
+.node { position: relative; background: var(--card); border: 1.5px solid var(--edge); border-radius: 22px; padding: 18px; display: grid; grid-template-columns: 44px 1fr auto; gap: 0 14px; align-content: center; align-items: center; transition: border-color .2s, opacity .2s; text-align: left; width: 100%; }
+.node .ic { grid-row: span 2; width: 44px; height: 44px; border-radius: 13px; background: var(--field); display: grid; place-items: center; font-size: 1.5rem; color: var(--violet); }
+.node b { font-weight: 600; line-height: 1.25; } .node small { grid-column: 2; font-size: .9375rem; line-height: 1.3; color: var(--dim); }
+button.node:hover { border-color: #57536b; }
+.node .tg { width: 52px; height: 30px; } .node .tg::after { width: 20px; height: 20px; } .node[aria-checked=true] .tg::after { transform: translateX(22px); }
+#mic { grid-area: 1 / 1; } #music { grid-area: 2 / 1; } #sounds { grid-area: 3 / 1; }
+#ai { grid-area: 1 / 3; } #main { grid-area: 2 / 3; background: #112232; border-color: var(--blue); } #main .ic { color: var(--blue); } #dc { grid-area: 2 / 5; }
+#ai.live { border-color: var(--green); } #ai.live small { color: var(--green); } #dc.none small, #main.none small { color: var(--amber); }
+.ar { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border: solid; border-width: 2.5px 2.5px 0 0; offset-rotate: auto 45deg; animation: walk linear infinite; pointer-events: none; }
+@keyframes walk { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.how .fine { margin-top: 40px; color: var(--dim); }
+
+.more ul { list-style: none; padding: 0; margin-top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; }
+.more li { align-content: start; display: grid; grid-template-columns: 32px 1fr; gap: 4px 20px; padding-block: 24px; border-top: 1px solid var(--field); }
+.more li svg { font-size: 2rem; color: var(--violet); } .more li p { grid-column: 2; color: var(--dim); text-wrap: pretty; }
+
+.who dl { margin-top: 56px; } .who dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 64px; align-items: baseline; padding-block: 28px; border-top: 1px solid var(--field); }
+.who dt { font: 850 clamp(2rem, 4.2vw, 3.25rem)/1 Head, "Segoe UI", sans-serif; letter-spacing: -.04em; color: var(--violet); } .who dd { font-size: clamp(1.125rem, 1.5vw, 1.25rem); line-height: 1.5; text-wrap: pretty; }
+
+/* ---------- violet again: setting it up ---------- */
+#started { display: none; margin-bottom: 40px; padding: 18px 24px; border-radius: 18px; background: var(--ink); color: #fff; font-weight: 600; } #started.on { display: block; }
+.steps { list-style: none; padding: 0; margin-top: 64px; display: grid; gap: 72px; counter-reset: s; }
+.steps > li { counter-increment: s; display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 460px); gap: 24px 32px; align-items: start; }
+.steps > li::before { content: counter(s); font: 850 6rem/.8 Head, sans-serif; letter-spacing: -.04em; }
+.steps h3 { font-size: clamp(1.5rem, 2.4vw, 2rem); letter-spacing: -.02em; line-height: 1.15; }
+.steps p { margin-top: 12px; max-width: 32em; } .steps .btn { margin-top: 24px; min-height: 56px; font-size: 1.125rem; }
+.cue { padding: 28px; font-size: 1rem; line-height: 1.4; }
+.do { list-style: none; padding: 0; display: grid; gap: 14px; } .do li { display: grid; grid-template-columns: 24px 1fr; gap: 14px; } .do svg { font-size: 1.5rem; color: var(--violet); } .do b { font-weight: 600; }
+.win { background: #0b4a86; color: #fff; border-radius: 12px; padding: 24px; } .win strong { display: block; font-size: 1.375rem; font-weight: 400; line-height: 1.25; } .win p { margin-top: 10px; font-size: .9375rem; }
+.win .r { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; } .win u { text-underline-offset: 3px; } .win .r span { background: #fff; color: #0b2a4a; padding: 8px 18px; font-weight: 600; font-size: .9375rem; }
+.set { display: grid; gap: 8px; } .set dt { font-weight: 600; font-size: 1.1875rem; color: var(--violet); } .set dt:not(:first-child) { margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--field); } .set dd { margin: 0; }
+.cap { margin-top: 14px; color: var(--dim); font-size: .9375rem; }
+.ok li svg { color: var(--ink); background: var(--green); border-radius: 50%; padding: 4px; }
+
+/* ---------- questions, and the end ---------- */
+.ask { padding-bottom: 0; } .ask .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 40px 64px; }
+details { border-top: 1px solid var(--field); } details:last-child { border-bottom: 1px solid var(--field); }
+summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 24px; align-items: center; padding-block: 22px; font-weight: 600; font-size: 1.1875rem; line-height: 1.35; } summary::-webkit-details-marker { display: none; }
+summary svg { color: var(--violet); transition: transform .3s var(--out); } details[open] summary svg { transform: rotate(45deg); }
+details p { color: var(--dim); padding-bottom: 24px; max-width: 38em; } .black p a, footer a { color: var(--violet); }
+.end { font-size: clamp(3rem, 9vw, 6rem); } .end + .get { margin-top: 48px; } .end + .get .fine { color: var(--dim); }
+footer { padding-block: 40px 56px; color: var(--dim); font-size: 1rem; } footer .wrap { border-top: 1px solid var(--field); padding-top: 32px; display: flex; flex-wrap: wrap; gap: 12px 32px; } footer small { flex-basis: 100%; font-size: .9375rem; }
+
+@media (max-width: 1080px) { .map { grid-template-columns: 250px 1fr 250px 1fr 230px; } .node { padding: 14px; } }
+@media (max-width: 900px) {
+  .say { grid-template-columns: 1fr; align-items: start; } .filter { max-width: 480px; }
+  .map { grid-template-columns: repeat(6, 1fr); grid-template-rows: auto; gap: 72px 10px; }
+  .map .src { grid-template-columns: 1fr; justify-items: start; gap: 8px; padding: 12px; align-content: start; } .src .ic { grid-row: auto; } .src small { grid-column: 1; } .src .tg { grid-column: 1; grid-row: auto; margin-top: 4px; }
+  #mic { grid-area: 1 / 1 / 2 / 3; } #music { grid-area: 1 / 3 / 2 / 5; } #sounds { grid-area: 1 / 5 / 2 / 7; }
+  #main { grid-area: 2 / 1 / 3 / 7; margin-left: 44px; width: auto; } #ai { grid-area: 3 / 1 / 4 / 4; } #dc { grid-area: 3 / 4 / 4 / 7; }
+  #ai, #dc { grid-template-columns: 1fr; justify-items: start; gap: 6px; align-content: start; } #ai .ic, #dc .ic { grid-row: auto; } #ai small, #dc small { grid-column: 1; } #ai .tg { grid-column: 1; grid-row: auto; margin-top: 6px; }
+  .more ul, .ask .wrap, .who dl div { grid-template-columns: 1fr; }
+  .steps > li { grid-template-columns: 1fr; gap: 20px; } .steps > li::before { font-size: 4rem; }
+}
+@media (max-width: 600px) {
+  .wrap { width: calc(100% - 40px); } .top { padding-block: 16px; } .say { gap: 24px; padding-block: 20px 16px; } .get { margin-top: 24px; } .btn { min-height: 56px; } .filter { padding: 18px; } #bars { height: 84px; } .pick { display: grid; grid-template-columns: 1fr 1fr; margin-top: 32px; } .pick button { padding: 8px 6px; font-size: 1rem; } #hear { margin-block: 24px 28px; } .end span { display: block; } .end br { display: none; } .top nav a:not(:first-child) { display: none; } .get .btn { width: 100%; justify-content: center; }
+  .keys { grid-template-columns: repeat(6, 1fr); gap: 6px; } .key:nth-child(n+7) { display: none; } .cue { padding: 20px; } .panel, video { border-radius: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } .ar { animation-play-state: paused; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="arrow_right" viewBox="0 0 256 256"><path d="M221.8 133.8 149.8 205.8Q148.5 206.8 147.1 207.4Q145.8 208 144 208Q140.8 208 138.4 205.6Q136 203.2 136 200Q136 198.2 136.6 196.9Q137.2 195.5 138.2 194.2L196.8 136H40Q36.8 136 34.4 133.6Q32 131.2 32 128Q32 124.8 34.4 122.4Q36.8 120 40 120H196.8L138.2 61.8Q137.2 60.5 136.6 59.1Q136 57.8 136 56Q136 52.8 138.4 50.4Q140.8 48 144 48Q145.8 48 147.1 48.6Q148.5 49.2 149.8 50.2L221.8 122.2Q222.8 123.5 223.4 124.9Q224 126.2 224 128Q224 129.8 223.4 131.1Q222.8 132.5 221.8 133.8Z"/></symbol><symbol id="check" viewBox="0 0 256 256"><path d="M229.8 77.8 101.8 205.8Q100.5 206.8 99.1 207.4Q97.8 208 96 208Q94.2 208 92.9 207.4Q91.5 206.8 90.2 205.8L34.2 149.8Q33.2 148.5 32.6 147.1Q32 145.8 32 144Q32 140.8 34.4 138.4Q36.8 136 40 136Q41.8 136 43.1 136.6Q44.5 137.2 45.8 138.2L96 188.8L218.2 66.2Q219.5 65.2 220.9 64.6Q222.2 64 224 64Q227.2 64 229.6 66.4Q232 68.8 232 72Q232 73.8 231.4 75.1Q230.8 76.5 229.8 77.8Z"/></symbol><symbol id="clock_counter_clockwise" viewBox="0 0 256 256"><path d="M136 80V123.5L172 145.2Q174 146.2 175 148Q176 149.8 176 152Q176 155.2 173.6 157.6Q171.2 160 168 160Q166.8 160 165.8 159.8Q164.8 159.5 163.8 158.8H164L124 134.8Q122 133.8 121 132Q120 130.2 120 128Q120 128 120 128Q120 128 120 128V80Q120 76.8 122.4 74.4Q124.8 72 128 72Q131.2 72 133.6 74.4Q136 76.8 136 80ZM128 32Q128 32 127.9 32Q127.8 32 127.8 32Q108 32 90.5 39.5Q73 47 60 60.2Q54.8 65.8 49.8 71.1Q44.8 76.5 40 82V64Q40 60.8 37.6 58.4Q35.2 56 32 56Q28.8 56 26.4 58.4Q24 60.8 24 64V104Q24 107.2 26.4 109.6Q28.8 112 32 112H72Q75.2 112 77.6 109.6Q80 107.2 80 104Q80 100.8 77.6 98.4Q75.2 96 72 96H49Q54.2 89.8 59.8 83.6Q65.2 77.5 71.5 71.5Q82.2 60.5 96.9 54.2Q111.5 48 128 48Q144.5 48 159 54.2Q173.8 60.5 184.6 71.4Q195.5 82.2 201.8 96.8Q208 111.5 208 128Q208 144.5 201.8 159.2Q195.5 173.8 184.6 184.6Q173.8 195.5 159 201.8Q144.5 208 128 208Q112 208 97.9 202.1Q83.8 196.2 73 186.2Q72 185.2 70.6 184.6Q69.2 184 67.5 184Q64.2 184 61.9 186.4Q59.5 188.8 59.5 192Q59.5 193.8 60.2 195.2Q61 196.8 62 197.8Q75 210 91.9 217Q108.8 224 128 224Q147.8 224 165.2 216.5Q182.8 209 195.8 195.9Q208.8 182.8 216.5 165.2Q224 148 224 128Q224 108.2 216.5 90.8Q208.8 73.2 195.8 60.1Q182.8 47 165.2 39.5Q147.8 32 128 32Z"/></symbol><symbol id="discord_logo" viewBox="0 0 256 256"><path d="M104 140Q104 145 100.5 148.5Q97 152 92 152Q87 152 83.5 148.5Q80 145 80 140Q80 135 83.5 131.5Q87 128 92 128Q97 128 100.5 131.5Q104 135 104 140ZM164 128Q159 128 155.5 131.5Q152 135 152 140Q152 145 155.5 148.5Q159 152 164 152Q169 152 172.5 148.5Q176 145 176 140Q176 135 172.5 131.5Q169 128 164 128ZM238.5 193 171.5 222.5Q170 223.2 168.4 223.6Q166.8 224 165 224Q159.8 224 155.6 221.1Q151.5 218.2 149.8 213.5L141.8 191.5Q135 192 128 192Q121 192 114.2 191.5L106.2 213.5Q104.5 218.2 100.4 221.1Q96.2 224 91 224Q89.2 224 87.6 223.6Q86 223.2 84.5 222.5L17.5 193Q13.2 191 10.6 187.1Q8 183.2 8 178.2Q8 177.2 8.1 176.2Q8.2 175.2 8.5 174.2V174.5L38 58Q39.2 53.5 42.8 50.2Q46.2 47 51 46.2L87 40.2Q87.8 40 88.4 40Q89 40 89.8 40Q95.2 40 99.6 43.4Q104 46.8 105.2 52L108.5 65Q118 64 128 64Q138 64 147.5 65L150.8 52Q152 46.8 156.4 43.4Q160.8 40 166.2 40Q167 40 167.6 40Q168.2 40 169 40.2L205 46.2Q209.8 47 213.2 50.1Q216.8 53.2 218 58L247.5 174.5Q247.8 175.2 247.9 176.2Q248 177.2 248 178.2Q248 183.2 245.4 187.1Q242.8 191 238.5 192.8V193ZM232 178.2 202.5 62Q202.5 62 202.5 62Q202.5 62 202.5 62L166.2 56Q166.2 56 166.2 56Q166.2 56 166.2 56Q166.2 56 166.2 56Q166.2 56 166.2 56L163.2 67.2Q167 67.8 170.8 68.6Q174.5 69.5 178.2 70.5Q180.8 71.2 182.5 73.4Q184.2 75.5 184.2 78.2Q184.2 81.8 181.9 84Q179.5 86.2 176.2 86.2Q176.2 86.2 176.1 86.2Q176 86.2 176 86.2Q175.5 86.2 174.9 86.2Q174.2 86.2 173.8 86Q163.8 83.2 152.2 81.6Q140.8 80 128.8 80Q128.5 80 128.4 80Q128.2 80 128 80Q127.8 80 127.6 80Q127.5 80 127.2 80Q115.2 80 103.6 81.6Q92 83.2 81 86.2L82.2 86Q81.8 86.2 81.1 86.2Q80.5 86.2 79.8 86.2Q76.5 86.2 74.1 84Q71.8 81.8 71.8 78.2Q71.8 75.5 73.5 73.4Q75.2 71.2 77.8 70.5Q81.5 69.5 85.2 68.8Q89 68 92.8 67.2L89.8 56Q89.8 56 89.8 56Q89.8 56 89.8 56L53.5 62Q53.5 62 53.5 62Q53.5 62 53.5 62Q53.5 62 53.5 62Q53.5 62 53.5 62L24 178.2L91 208Q91 208 91 208Q91 208 91 208Q91.2 208 91.2 208Q91.2 208 91.2 208L98 189.8Q92 188.8 86.8 187.6Q81.5 186.5 76.8 185L77.8 185.5Q75.5 184.5 73.9 182.5Q72.2 180.5 72.2 177.8Q72.2 174.5 74.6 172.1Q77 169.8 80.2 169.8Q80.8 169.8 81.2 169.9Q81.8 170 82.2 170Q92.2 172.8 103.8 174.4Q115.2 176 127.2 176Q127.5 176 127.6 176Q127.8 176 128 176Q128.2 176 128.4 176Q128.5 176 128.8 176Q140.8 176 152.4 174.4Q164 172.8 175 169.8L173.8 170Q174.2 169.8 174.9 169.8Q175.5 169.8 176 169.8Q179.2 169.8 181.6 172.1Q184 174.5 184 177.8Q184 180.5 182.4 182.6Q180.8 184.8 178.2 185.5Q174 186.5 169.1 187.6Q164.2 188.8 159 189.5L158 189.8L164.8 208Q164.8 208 164.8 208Q164.8 208 164.8 208Q165 208 165 208Q165 208 165 208Z"/></symbol><symbol id="download_simple" viewBox="0 0 256 256"><path d="M224 144V208Q224 211.2 221.6 213.6Q219.2 216 216 216H40Q36.8 216 34.4 213.6Q32 211.2 32 208V144Q32 140.8 34.4 138.4Q36.8 136 40 136Q43.2 136 45.6 138.4Q48 140.8 48 144V200H208V144Q208 140.8 210.4 138.4Q212.8 136 216 136Q219.2 136 221.6 138.4Q224 140.8 224 144ZM122.2 149.8Q123.5 150.8 124.9 151.4Q126.2 152 128 152Q129.8 152 131.1 151.4Q132.5 150.8 133.8 149.8L173.8 109.8Q174.8 108.5 175.4 107.1Q176 105.8 176 104Q176 100.8 173.6 98.4Q171.2 96 168 96Q166.2 96 164.9 96.6Q163.5 97.2 162.2 98.2L136 124.8V32Q136 28.8 133.6 26.4Q131.2 24 128 24Q124.8 24 122.4 26.4Q120 28.8 120 32V124.8L93.8 98.2Q92.5 97.2 91.1 96.6Q89.8 96 88 96Q84.8 96 82.4 98.4Q80 100.8 80 104Q80 105.8 80.6 107.1Q81.2 108.5 82.2 109.8Z"/></symbol><symbol id="fan" viewBox="0 0 256 256"><path d="M233 135Q230.2 125.2 224.8 117.2Q219.2 109 211.6 103.1Q204 97.2 194.8 93.8Q185.5 90.5 175 90.5Q166.2 90.5 158.1 92.9Q150 95.2 143.2 99.8L143.5 99.5L159.8 34Q160 33.8 160 33.2Q160 32.8 160 32.2Q160 30 159 28.2Q158 26.5 156.2 25.5Q149.5 21 141.4 18.6Q133.2 16.2 124.2 16.2Q111.8 16.2 101 21Q90 25.5 81.9 33.8Q73.8 42 69 52.8Q64.2 63.8 64.2 76.2Q64.2 93.2 72.9 107.1Q81.5 121 95.5 128.8L95.8 129L30.8 147.5Q28.2 148.2 26.8 150.2Q25.2 152.2 25 154.8Q25 155.2 25 156Q25 156.8 25 157.5Q25 167.8 28.2 177.2Q31.5 186.5 37.4 194.1Q43.2 201.8 51.5 207.2Q59.5 212.8 69 215.2L69.5 215.5Q73 216.5 77 217Q81 217.5 85 217.5Q97.5 217.5 108.5 212.8Q119.2 208 127.4 199.9Q135.5 191.8 140.2 180.8Q145 169.8 145 157.5Q145 157 145 156.5Q145 156 145 155.5L193.5 202.5Q194.5 203.5 195.9 204.1Q197.2 204.8 199 204.8Q200 204.8 201 204.5Q202 204.2 202.8 203.8Q217.2 196 226.1 181.9Q235 167.8 235 150.5Q235 146.2 234.5 142.4Q234 138.5 233 134.5V135ZM112 128Q112 121.2 116.6 116.6Q121.2 112 128 112Q134.8 112 139.4 116.6Q144 121.2 144 128Q144 134.8 139.4 139.4Q134.8 144 128 144Q121.2 144 116.6 139.4Q112 134.8 112 128ZM80 76Q80 76 80 76Q80 76 80 76Q80 57.8 92.9 44.9Q105.8 32 124 32Q129 32 133.9 33.1Q138.8 34.2 143 36.2H142.8L127.8 96Q118.8 96 111.4 100.6Q104 105.2 100 112.8H99.8Q90.8 106.8 85.4 97.1Q80 87.5 80 76Q80 76 80 76Q80 76 80 76ZM107 195.5Q102.2 198.2 96.6 199.9Q91 201.5 85 201.5Q67.8 201.5 55.1 189.9Q42.5 178.2 41.2 161.2L100.5 144.2Q104.8 151.2 112 155.6Q119.2 160 128 160H129Q128.2 171.5 122.4 180.8Q116.5 190 107.2 195.5H107ZM213.2 172.5Q210.8 176.8 207.5 180.4Q204.2 184 200.2 186.5V186.8L155.8 143.8Q157.8 140.5 158.9 136.5Q160 132.5 160 128Q160 123.2 158.8 119Q157.5 114.8 155.2 111V111.2Q159.5 109 164.6 107.8Q169.8 106.5 175 106.5Q193.2 106.5 206.1 119.4Q219 132.2 219 150.5Q219 156.5 217.5 162.2Q216 168 213 172.8L213.2 172.5Z"/></symbol><symbol id="keyboard" viewBox="0 0 256 256"><path d="M224 48H32Q25.2 48 20.6 52.6Q16 57.2 16 64V192Q16 198.8 20.6 203.4Q25.2 208 32 208H224Q230.8 208 235.4 203.4Q240 198.8 240 192V64Q240 57.2 235.4 52.6Q230.8 48 224 48ZM224 192H32V64H224ZM208 128Q208 131.2 205.6 133.6Q203.2 136 200 136H56Q52.8 136 50.4 133.6Q48 131.2 48 128Q48 124.8 50.4 122.4Q52.8 120 56 120H200Q203.2 120 205.6 122.4Q208 124.8 208 128ZM208 96Q208 99.2 205.6 101.6Q203.2 104 200 104H56Q52.8 104 50.4 101.6Q48 99.2 48 96Q48 92.8 50.4 90.4Q52.8 88 56 88H200Q203.2 88 205.6 90.4Q208 92.8 208 96ZM72 160Q72 163.2 69.6 165.6Q67.2 168 64 168H56Q52.8 168 50.4 165.6Q48 163.2 48 160Q48 156.8 50.4 154.4Q52.8 152 56 152H64Q67.2 152 69.6 154.4Q72 156.8 72 160ZM168 160Q168 163.2 165.6 165.6Q163.2 168 160 168H96Q92.8 168 90.4 165.6Q88 163.2 88 160Q88 156.8 90.4 154.4Q92.8 152 96 152H160Q163.2 152 165.6 154.4Q168 156.8 168 160ZM208 160Q208 163.2 205.6 165.6Q203.2 168 200 168H192Q188.8 168 186.4 165.6Q184 163.2 184 160Q184 156.8 186.4 154.4Q188.8 152 192 152H200Q203.2 152 205.6 154.4Q208 156.8 208 160Z"/></symbol><symbol id="leaf" viewBox="0 0 256 256"><path d="M223.5 40Q223.2 37 221.1 34.9Q219 32.8 216 32.5Q187.5 30.8 162 34.2Q136.5 37.5 115.5 45.5Q94.5 53.5 78.5 65.8Q62.5 77.8 52.8 94Q46.8 103.8 43.4 115.4Q40 127 40 139.5Q40 140.5 40 141.4Q40 142.2 40 143.2V143Q40.5 155 44 167Q47.5 179 53.8 190.8L34.2 210.2Q33.2 211.5 32.6 212.9Q32 214.2 32 216Q32 219.2 34.4 221.6Q36.8 224 40 224Q41.8 224 43.1 223.4Q44.5 222.8 45.8 221.8L65.2 202.2Q77 208.5 89 212Q101 215.5 113 216Q114.8 216 116.2 216Q116.5 216 116.5 216Q116.5 216 116.5 216Q129.2 216 140.9 212.6Q152.5 209.2 162.2 203L162 203.2Q178 193.5 190.2 177.5Q202.5 161.5 210.5 140.5Q218.5 119.5 221.8 94Q225.2 68.5 223.5 40ZM153.8 189.5Q136.8 199.8 117 200Q97.2 200.2 77 190.2L165.8 101.8Q166.8 100.5 167.4 99.1Q168 97.8 168 96Q168 92.8 165.6 90.4Q163.2 88 160 88Q158.2 88 156.9 88.6Q155.5 89.2 154.2 90.2L65.8 179Q55.8 158.8 56 139Q56.2 119.2 66.5 102.2Q74.8 88.5 88.5 78Q102.2 67.8 120.4 60.8Q138.5 53.8 160.8 50.5Q182.8 47.2 207.8 48.2Q208.8 73.2 205.5 95.2Q202.2 117.5 195.4 135.6Q188.5 153.8 178 167.5Q167.5 181.2 153.8 189.5Z"/></symbol><symbol id="microphone" viewBox="0 0 256 256"><path d="M128 176Q147.8 176 161.9 161.9Q176 147.8 176 128V64Q176 44 162 30Q148 16 128 16Q108 16 94 30Q80 44 80 64V128Q80 147.8 94.1 161.9Q108.2 176 128 176ZM96 64Q96 50.8 105.4 41.4Q114.8 32 128 32Q141.2 32 150.6 41.4Q160 50.8 160 64V128Q160 141.2 150.6 150.6Q141.2 160 128 160Q114.8 160 105.4 150.6Q96 141.2 96 128ZM136 207.5V240Q136 243.2 133.6 245.6Q131.2 248 128 248Q124.8 248 122.4 245.6Q120 243.2 120 240V207.5Q104.8 206 91.8 199.2Q78.5 192.2 68.8 181.6Q59 171 53.5 157.2Q48 143.5 48 128Q48 124.8 50.4 122.4Q52.8 120 56 120Q59.2 120 61.6 122.4Q64 124.8 64 128Q64 141.2 69 153Q74 164.5 82.8 173.2Q91.5 182 103 187Q114.8 192 128 192Q141.2 192 153 187Q164.5 182 173.2 173.2Q182 164.5 187 153Q192 141.2 192 128Q192 124.8 194.4 122.4Q196.8 120 200 120Q203.2 120 205.6 122.4Q208 124.8 208 128Q208 143.5 202.5 157.2Q197 171 187.2 181.6Q177.5 192.2 164.5 199.2Q151.5 206 136.2 207.5Z"/></symbol><symbol id="microphone_slash" viewBox="0 0 256 256"><path d="M214 218.5 54 42.5Q52.8 41.5 51.2 40.8Q49.8 40 48 40Q44.8 40 42.4 42.4Q40 44.8 40 48Q40 49.5 40.6 50.9Q41.2 52.2 42 53.5L80 95V128Q80 128 80 128Q80 128 80 128Q80 148 94 162Q108 176 128 176Q133.8 176 139.1 174.8Q144.5 173.5 149.5 171H149L160.2 183.2Q153.2 187.5 145.1 189.8Q137 192 128.2 192Q128.2 192 128.1 192Q128 192 128 192Q114.8 192 103 187Q91.5 182 82.8 173.2Q74 164.5 69 153Q64 141.2 64 128Q64 124.8 61.6 122.4Q59.2 120 56 120Q52.8 120 50.4 122.4Q48 124.8 48 128Q48 143.5 53.5 157.2Q59 171 68.8 181.6Q78.5 192.2 91.5 199.2Q104.5 206 119.8 207.5H120V240Q120 243.2 122.4 245.6Q124.8 248 128 248Q131.2 248 133.6 245.6Q136 243.2 136 240V207.5Q146 206.5 154.9 203.4Q163.8 200.2 171.5 195.2H171.2L202 229.2Q203.2 230.5 204.8 231.2Q206.2 232 208 232Q211.5 232 213.8 229.6Q216 227.2 216 224Q216 222.5 215.5 221.1Q215 219.8 214 218.5ZM128 160Q114.8 160 105.4 150.6Q96 141.2 96 128V112.8L137.8 158.5Q135.5 159.2 133 159.6Q130.5 160 128 160Q128 160 128 160Q128 160 128 160ZM185.5 156Q188.5 150 190.2 142.9Q192 135.8 192 128.2Q192 128.2 192 128.1Q192 128 192 128Q192 124.8 194.4 122.4Q196.8 120 200 120Q203.2 120 205.6 122.4Q208 124.8 208 128Q208 128 208 128.1Q208 128.2 208 128.2Q208 137.8 205.9 146.6Q203.8 155.5 199.8 163.5L200 163Q199 165.2 197 166.4Q195 167.5 192.8 167.5Q192.8 167.5 192.8 167.5Q192.8 167.5 192.8 167.5Q192.8 167.5 192.8 167.5Q192.8 167.5 192.8 167.5Q191.8 167.5 190.9 167.4Q190 167.2 189.2 166.8Q187.2 165.8 186 163.9Q184.8 162 184.8 159.5Q184.8 158.8 185 157.8Q185.2 156.8 185.5 156ZM84 44.8Q89.8 32 101.5 24Q113.2 16 128 16Q147.8 16 161.9 30.1Q176 44.2 176 64V128Q176 129.2 175.9 130.6Q175.8 132 175.8 133.2V133Q175.5 136 173.2 138.1Q171 140.2 167.8 140.2Q167.8 140.2 167.8 140.2Q167.8 140.2 167.8 140.2Q167.8 140.2 167.6 140.2Q167.5 140.2 167.2 140.2Q167.2 140.2 167.1 140.2Q167 140.2 167 140.2Q163.8 139.8 161.8 137.5Q159.8 135.2 159.8 132.2Q159.8 132 159.8 131.8Q159.8 131.5 159.8 131.2V131.5Q159.8 130.5 159.9 129.6Q160 128.8 160 128V64Q160 50.8 150.6 41.4Q141.2 32 128 32Q118.2 32 110.4 37.4Q102.5 42.8 98.8 51V51.2Q97.8 53.5 95.8 55Q93.8 56.5 91 56.5Q87.8 56.5 85.4 54.1Q83 51.8 83 48.5Q83 47.5 83.2 46.6Q83.5 45.8 84 44.8Z"/></symbol><symbol id="microphone_stage" viewBox="0 0 256 256"><path d="M168 16Q153 16 140 21.8Q127 27.2 117.1 37.1Q107.2 47 101.8 60Q96 73 96 88Q96 90.5 96.1 93Q96.2 95.5 96.8 97.8V97.5L27 192.2Q25.8 194.2 24.9 196.6Q24 199 24 201.8Q24 205 25.2 207.9Q26.5 210.8 28.8 213L43 227.2Q45.2 229.5 48.1 230.8Q51 232 54.2 232Q57 232 59.4 231.1Q61.8 230.2 63.8 228.8V229L158.5 159.2Q160.8 159.8 163.1 159.9Q165.5 160 168 160Q183 160 196 154.2Q209.2 148.8 219 139Q228.8 129.2 234.2 116Q240 103 240 88Q240 73 234.2 60Q228.8 46.8 219 37Q209.2 27.2 196 21.8Q183 16 168 16ZM224 88Q224 88 224 88Q224 88 224 88Q224 97.5 221 106.1Q218 114.8 212.8 121.8V121.5L134.5 43.2Q141.5 38 150 35Q158.5 32 168 32Q179.5 32 189.8 36.5Q200 40.8 207.6 48.4Q215.2 56 219.5 66.2Q224 76.5 224 88ZM54.2 216 40 201.8 102.2 117Q107.8 129.2 117.1 138.8Q126.5 148.2 138.5 153.8H139ZM112 88Q112 88 112 88Q112 88 112 88Q112 78.5 115 69.9Q118 61.2 123.2 54.2V54.5L201.5 132.8Q194.5 138 186 141Q177.5 144 168 144Q156.5 144 146.2 139.5Q136 135.2 128.4 127.6Q120.8 120 116.5 109.8Q112 99.5 112 88ZM109.8 146.2Q110.8 147.5 111.4 148.9Q112 150.2 112 152Q112 153.8 111.4 155.1Q110.8 156.5 109.8 157.8L101.8 165.8Q100.5 166.8 99 167.5Q97.5 168.2 95.8 168.2Q92.5 168.2 90.1 165.9Q87.8 163.5 87.8 160.2Q87.8 158.5 88.5 157Q89.2 155.5 90.2 154.2L98.2 146.2Q99.5 145.2 100.9 144.6Q102.2 144 104 144Q105.8 144 107.1 144.6Q108.5 145.2 109.8 146.2Z"/></symbol><symbol id="music_notes" viewBox="0 0 256 256"><path d="M213 17.8Q212 17 210.8 16.5Q209.5 16 208 16Q207.5 16 207 16.1Q206.5 16.2 206 16.2L78 48.2Q75.5 49 73.8 51.1Q72 53.2 72 56V166Q67.8 163.2 62.6 161.6Q57.5 160 52 160Q37 160 26.5 170.5Q16 181 16 196Q16 211 26.5 221.5Q37 232 52 232Q67 232 77.5 221.5Q88 211 88 196Q88 196 88 196Q88 196 88 196V110.2L200 82.2V134Q195.8 131.2 190.6 129.6Q185.5 128 180 128Q165 128 154.5 138.5Q144 149 144 164Q144 179 154.5 189.5Q165 200 180 200Q195 200 205.5 189.5Q216 179 216 164Q216 164 216 164Q216 164 216 164V24Q216 24 216 24Q216 24 216 24Q216 22 215.1 20.4Q214.2 18.8 213 17.8ZM52 216Q43.8 216 37.9 210.1Q32 204.2 32 196Q32 187.8 37.9 181.9Q43.8 176 52 176Q60.2 176 66.1 181.9Q72 187.8 72 196Q72 204.2 66.1 210.1Q60.2 216 52 216ZM88 93.8V62.2L200 34.2V65.8ZM180 184Q171.8 184 165.9 178.1Q160 172.2 160 164Q160 155.8 165.9 149.9Q171.8 144 180 144Q188.2 144 194.1 149.9Q200 155.8 200 164Q200 172.2 194.1 178.1Q188.2 184 180 184Z"/></symbol><symbol id="plus" viewBox="0 0 256 256"><path d="M224 128Q224 131.2 221.6 133.6Q219.2 136 216 136H136V216Q136 219.2 133.6 221.6Q131.2 224 128 224Q124.8 224 122.4 221.6Q120 219.2 120 216V136H40Q36.8 136 34.4 133.6Q32 131.2 32 128Q32 124.8 34.4 122.4Q36.8 120 40 120H120V40Q120 36.8 122.4 34.4Q124.8 32 128 32Q131.2 32 133.6 34.4Q136 36.8 136 40V120H216Q219.2 120 221.6 122.4Q224 124.8 224 128Z"/></symbol><symbol id="robot" viewBox="0 0 256 256"><path d="M200 48H136V16Q136 12.8 133.6 10.4Q131.2 8 128 8Q124.8 8 122.4 10.4Q120 12.8 120 16V48H56Q42.8 48 33.4 57.4Q24 66.8 24 80V192Q24 205.2 33.4 214.6Q42.8 224 56 224H200Q213.2 224 222.6 214.6Q232 205.2 232 192V80Q232 66.8 222.6 57.4Q213.2 48 200 48ZM216 192Q216 198.8 211.4 203.4Q206.8 208 200 208H56Q49.2 208 44.6 203.4Q40 198.8 40 192V80Q40 73.2 44.6 68.6Q49.2 64 56 64H200Q206.8 64 211.4 68.6Q216 73.2 216 80ZM164 136H92Q80.5 136 72.2 144.2Q64 152.5 64 164Q64 175.5 72.2 183.8Q80.5 192 92 192H164Q175.5 192 183.8 183.8Q192 175.5 192 164Q192 152.5 183.8 144.2Q175.5 136 164 136ZM140 152V176H116V152ZM80 164Q80 159 83.5 155.5Q87 152 92 152H100V176H92Q87 176 83.5 172.5Q80 169 80 164ZM164 176H156V152H164Q169 152 172.5 155.5Q176 159 176 164Q176 169 172.5 172.5Q169 176 164 176ZM72 108Q72 103 75.5 99.5Q79 96 84 96Q89 96 92.5 99.5Q96 103 96 108Q96 113 92.5 116.5Q89 120 84 120Q79 120 75.5 116.5Q72 113 72 108ZM160 108Q160 103 163.5 99.5Q167 96 172 96Q177 96 180.5 99.5Q184 103 184 108Q184 113 180.5 116.5Q177 120 172 120Q167 120 163.5 116.5Q160 113 160 108Z"/></symbol><symbol id="share_network" viewBox="0 0 256 256"><path d="M176 160Q176 160 176 160Q176 160 176 160Q167.5 160 160.1 163.2Q152.8 166.5 147.5 172L101.2 142.5Q102.5 139.2 103.2 135.6Q104 132 104 128Q104 124 103.2 120.4Q102.5 116.8 101.2 113.2V113.5L147.5 84Q152.8 89.5 160.1 92.8Q167.5 96 176 96Q192.5 96 204.2 84.2Q216 72.5 216 56Q216 39.5 204.2 27.8Q192.5 16 176 16Q159.5 16 147.8 27.8Q136 39.5 136 56Q136 60 136.8 63.6Q137.5 67.2 138.8 70.8V70.5L92.5 100Q87.2 94.5 79.9 91.2Q72.5 88 64 88Q47.5 88 35.8 99.8Q24 111.5 24 128Q24 144.5 35.8 156.2Q47.5 168 64 168Q72.5 168 79.9 164.8Q87.2 161.5 92.5 156L138.8 185.5Q137.5 188.8 136.8 192.4Q136 196 136 200Q136 216.5 147.8 228.2Q159.5 240 176 240Q192.5 240 204.2 228.2Q216 216.5 216 200Q216 183.5 204.2 171.8Q192.5 160 176 160Q176 160 176 160Q176 160 176 160ZM176 32Q186 32 193 39Q200 46 200 56Q200 66 193 73Q186 80 176 80Q166 80 159 73Q152 66 152 56Q152 46 159 39Q166 32 176 32ZM64 152Q54 152 47 145Q40 138 40 128Q40 118 47 111Q54 104 64 104Q74 104 81 111Q88 118 88 128Q88 138 81 145Q74 152 64 152ZM176 224Q166 224 159 217Q152 210 152 200Q152 190 159 183Q166 176 176 176Q186 176 193 183Q200 190 200 200Q200 210 193 217Q186 224 176 224Z"/></symbol><symbol id="sparkle" viewBox="0 0 256 256"><path d="M197.5 129 146 110 127 58.5Q125.2 53.8 121.2 50.9Q117.2 48 112 48Q107 48 102.9 50.9Q98.8 53.8 97.2 58.2L97 58.5L78 110L26.5 129Q21.8 130.8 18.9 134.8Q16 138.8 16 144Q16 149 18.9 153.1Q21.8 157.2 26.2 158.8L26.5 159L78 178L97 229.5Q98.8 234.2 102.8 237.1Q106.8 240 112 240Q117 240 121.1 237.1Q125.2 234.2 126.8 229.8L127 229.5L146 178L197.5 159Q202.2 157.2 205.1 153.2Q208 149.2 208 144Q208 139 205.1 134.9Q202.2 130.8 197.8 129.2L197.5 129ZM137 164.2Q135.2 164.8 134.1 166Q133 167.2 132.2 169L112 223.8L91.8 169Q91.2 167.2 90 166Q88.8 164.8 87 164.2L32.2 144L87 123.8Q88.8 123.2 90 122Q91.2 120.8 91.8 119L112 64.2L132.2 119Q132.8 120.8 134 121.9Q135.2 123 137 123.8L191.8 144ZM144 40Q144 36.8 146.4 34.4Q148.8 32 152 32H168V16Q168 12.8 170.4 10.4Q172.8 8 176 8Q179.2 8 181.6 10.4Q184 12.8 184 16V32H200Q203.2 32 205.6 34.4Q208 36.8 208 40Q208 43.2 205.6 45.6Q203.2 48 200 48H184V64Q184 67.2 181.6 69.6Q179.2 72 176 72Q172.8 72 170.4 69.6Q168 67.2 168 64V48H152Q148.8 48 146.4 45.6Q144 43.2 144 40ZM248 88Q248 91.2 245.6 93.6Q243.2 96 240 96H232V104Q232 107.2 229.6 109.6Q227.2 112 224 112Q220.8 112 218.4 109.6Q216 107.2 216 104V96H208Q204.8 96 202.4 93.6Q200 91.2 200 88Q200 84.8 202.4 82.4Q204.8 80 208 80H216V72Q216 68.8 218.4 66.4Q220.8 64 224 64Q227.2 64 229.6 66.4Q232 68.8 232 72V80H240Q243.2 80 245.6 82.4Q248 84.8 248 88Z"/></symbol><symbol id="speaker_high" viewBox="0 0 256 256"><path d="M155.5 24.8Q154.8 24.5 153.9 24.2Q153 24 152 24Q150.5 24 149.2 24.5Q148 25 147 25.8L77.2 80H32Q25.2 80 20.6 84.6Q16 89.2 16 96V160Q16 166.8 20.6 171.4Q25.2 176 32 176H77.2L147 230.2Q148 231 149.2 231.5Q150.5 232 152 232Q155.2 232 157.6 229.6Q160 227.2 160 224V32Q160 32 160 32Q160 32 160 32Q160 29.8 158.8 27.8Q157.5 25.8 155.5 24.8ZM32 96H72V160H32ZM144 207.8 88 164V92L144 48.2ZM198 101.5Q202.8 106.8 205.4 113.6Q208 120.5 208 128Q208 135.5 205.4 142.4Q202.8 149.2 198 154.5Q197 155.8 195.4 156.4Q193.8 157 192 157Q188.8 157 186.4 154.6Q184 152.2 184 149Q184 147.5 184.5 146.2Q185 145 186 143.8Q188.8 140.8 190.4 136.6Q192 132.5 192 128Q192 123.5 190.4 119.4Q188.8 115.2 186 112V112.2Q185 111 184.5 109.8Q184 108.5 184 107Q184 103.8 186.4 101.4Q188.8 99 192 99Q193.8 99 195.4 99.6Q197 100.2 198 101.5ZM248 128Q248 128 248 128Q248 128 248 128Q248 143.5 242.5 157.1Q237 170.8 227.5 181.5L227.8 181.2Q226.5 182.5 225 183.2Q223.5 184 221.8 184Q218.5 184 216.1 181.6Q213.8 179.2 213.8 176Q213.8 174.5 214.2 173.1Q214.8 171.8 215.8 170.8Q223.2 162.2 227.6 151.2Q232 140.2 232 128Q232 115.8 227.6 104.8Q223.2 93.8 215.8 85.2Q214.8 84.2 214.1 82.9Q213.5 81.5 213.5 80Q213.5 76.5 215.9 74.2Q218.2 72 221.5 72Q223.5 72 225 72.8Q226.5 73.5 227.5 74.8H227.8Q237 85.2 242.5 98.9Q248 112.5 248 128Q248 128 248 128Q248 128 248 128Z"/></symbol><symbol id="translate" viewBox="0 0 256 256"><path d="M247.2 212.5 191.2 100.5Q190.2 98.5 188.2 97.2Q186.2 96 184 96Q181.8 96 179.8 97.2Q177.8 98.5 176.8 100.2V100.5L155.2 143.8Q141.8 143 129.8 138.6Q117.8 134.2 107.8 126.8L108 127Q119.8 114.5 127 98.5Q134.2 82.5 135.8 64.2V64H160Q163.2 64 165.6 61.6Q168 59.2 168 56Q168 52.8 165.6 50.4Q163.2 48 160 48H104V32Q104 28.8 101.6 26.4Q99.2 24 96 24Q92.8 24 90.4 26.4Q88 28.8 88 32V48H32Q28.8 48 26.4 50.4Q24 52.8 24 56Q24 59.2 26.4 61.6Q28.8 64 32 64H119.8Q118.2 79.2 112 92.6Q105.8 106 96 116.5V116.2Q89.8 110 85 102.2Q80.2 94.5 77.2 86L77 85.2Q76.2 83 74.1 81.5Q72 80 69.5 80Q66 80 63.8 82.2Q61.5 84.5 61.5 88Q61.5 88.8 61.6 89.4Q61.8 90 62 90.8Q65.8 101.2 71.4 110.4Q77 119.5 84 127Q73.2 135 60 139.5Q46.8 144 32.2 144Q32 144 32 144Q32 144 32 144Q28.8 144 26.4 146.4Q24 148.8 24 152Q24 155.2 26.4 157.6Q28.8 160 32 160Q32 160 32 160Q32 160 32 160Q50.2 160 66.6 154.1Q83 148.2 96.2 137.8L96 138Q106.8 146.2 119.6 151.8Q132.5 157.2 147 159.2H147.5L120.8 212.5Q120.5 213.2 120.2 214.1Q120 215 120 216Q120 219.2 122.4 221.6Q124.8 224 128 224Q130.2 224 132.2 222.8Q134.2 221.5 135.2 219.8V219.5L149 192H219L232.8 219.5Q233.8 221.5 235.8 222.8Q237.8 224 240 224Q240 224 240 224Q240 224 240 224Q243.2 224 245.6 221.6Q248 219.2 248 216Q248 215 247.8 214.1Q247.5 213.2 247.2 212.2V212.5ZM157 176 184 122 211 176Z"/></symbol><symbol id="wind" viewBox="0 0 256 256"><path d="M184 184Q184 197.2 174.6 206.6Q165.2 216 152 216Q141.8 216 132.9 210Q124 204 120.5 194.8Q120.2 194.2 120.1 193.5Q120 192.8 120 192.2Q120 188.8 122.4 186.5Q124.8 184.2 128 184.2Q130.5 184.2 132.5 185.6Q134.5 187 135.5 189.2Q137.2 193.8 142 196.9Q146.8 200 152 200Q158.8 200 163.4 195.4Q168 190.8 168 184Q168 177.2 163.4 172.6Q158.8 168 152 168H40Q36.8 168 34.4 165.6Q32 163.2 32 160Q32 156.8 34.4 154.4Q36.8 152 40 152H152Q165.2 152 174.6 161.4Q184 170.8 184 184ZM120 104Q133.2 104 142.6 94.6Q152 85.2 152 72Q152 58.8 142.6 49.4Q133.2 40 120 40Q109.8 40 100.9 46Q92 52 88.5 61.2Q88.2 61.8 88.1 62.5Q88 63.2 88 63.8Q88 67.2 90.4 69.5Q92.8 71.8 96 71.8Q98.5 71.8 100.5 70.4Q102.5 69 103.5 66.8Q105.2 62.2 110 59.1Q114.8 56 120 56Q126.8 56 131.4 60.6Q136 65.2 136 72Q136 78.8 131.4 83.4Q126.8 88 120 88H24Q20.8 88 18.4 90.4Q16 92.8 16 96Q16 99.2 18.4 101.6Q20.8 104 24 104ZM208 72Q197.8 72 188.9 78Q180 84 176.5 93.2Q176.2 93.8 176.1 94.5Q176 95.2 176 95.8Q176 99.2 178.4 101.5Q180.8 103.8 184 103.8Q186.5 103.8 188.5 102.4Q190.5 101 191.5 98.8Q193.2 94.2 198 91.1Q202.8 88 208 88Q214.8 88 219.4 92.6Q224 97.2 224 104Q224 110.8 219.4 115.4Q214.8 120 208 120H32Q28.8 120 26.4 122.4Q24 124.8 24 128Q24 131.2 26.4 133.6Q28.8 136 32 136H208Q221.2 136 230.6 126.6Q240 117.2 240 104Q240 90.8 230.6 81.4Q221.2 72 208 72Z"/></symbol></defs></svg>
+
+<div class="hero violet" id="hero">
+  <header class="wrap top"><img src="icon.png" alt="" width="40" height="40">MicRouting
+    <nav aria-label="On this page"><a href="#how">How it works</a><a href="#install">Set it up</a><a href="https://github.com/Kamikazi951/MicRouting">The code</a></nav></header>
+  <main class="wrap say">
+    <div>
+      <h1><span>Your friends hear your keyboard.</span> <span id="now">Now they don’t.</span></h1>
+      <p class="lead">A free Windows app that cleans your mic and adds your music, sounds and voice effects to it. For Discord, games and OBS.</p>
+      <div class="get"><a class="btn dl" href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting-Setup.exe"><svg class="i" aria-hidden="true"><use href="#download_simple"/></svg>Download for Windows</a>
+        <button class="btn send" hidden><svg class="i" aria-hidden="true"><use href="#share_network"/></svg><span>Send this page to my PC</span></button>
+        <p class="fine" id="size">No account, about 11 MB, for Windows 11.<br>It also needs VB-CABLE, which is free too.</p></div>
+    </div>
+    <button class="panel filter" id="flip" role="switch" aria-checked="true" aria-label="Background noise filter"><svg class="i" aria-hidden="true"><use href="#fan"/></svg><b>Background noise</b><small>Fan, hiss, keyboard and touching the mic</small><span class="tg"></span><span class="bar"></span></button>
+  </main>
+  <canvas id="bars" aria-hidden="true"></canvas>
+  <div class="keys" id="keys" aria-hidden="true"></div>
+</div>
+
+<div class="black">
+<section id="film"><div class="wrap">
+  <h2>The whole app in 38 seconds.</h2>
+  <video src="film.mp4" poster="film.jpg" controls playsinline preload="none" aria-label="A 38-second film: noise switched off, a mic, music and sounds wired to Discord, a private talk with an AI, 12 languages, voice effects, sounds and the mute key"></video>
+</div></section>
+
+<section class="how" id="how"><div class="wrap">
+  <h2>Everything goes through one mic.</h2>
+  <p class="lead">Discord, games and calls each listen to one microphone. MicRouting gives them a better one, and you decide what goes into it. Try it here:</p>
+  <div class="pick" id="pick"><button data-s="100">Talk with friends</button><button data-s="110">Play music for them</button><button data-s="101">Make them laugh</button><button data-s="110p">Ask your AI in private</button></div>
+  <p class="big" id="hear" aria-live="polite">Your friends hear <em>your voice</em>.</p>
+  <div class="map" id="map">
+    <button class="node src" id="mic" role="switch" aria-checked="true"><span class="ic"><svg class="i" aria-hidden="true"><use href="#microphone"/></svg></span><b>Your mic</b><small>Cleaned first</small><span class="tg"></span></button>
+    <button class="node src" id="music" role="switch" aria-checked="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#music_notes"/></svg></span><b>Your music</b><small>Any player</small><span class="tg"></span></button>
+    <button class="node src" id="sounds" role="switch" aria-checked="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#speaker_high"/></svg></span><b>Your sounds</b><small>One click each</small><span class="tg"></span></button>
+    <div class="node" id="main"><span class="ic"><svg class="i" aria-hidden="true"><use href="#microphone_stage"/></svg></span><b>MicRouting</b><small>The mic your apps use</small></div>
+    <button class="node" id="ai" role="switch" aria-checked="false"><span class="ic"><svg class="i" aria-hidden="true"><use href="#sparkle"/></svg></span><b>ChatGPT</b><small>Not listening</small><span class="tg"></span></button>
+    <div class="node" id="dc"><span class="ic"><svg class="i" aria-hidden="true"><use href="#discord_logo"/></svg></span><b>Discord</b><small></small></div>
+  </div>
+  <p class="fine">A drawing of the app’s Routing page. It makes no sound and does not use your mic.</p>
+</div></section>
+
+<section class="who" style="padding-top:0"><div class="wrap">
+  <h2>Made for people who talk while they play.</h2>
+  <dl>
+    <div><dt>Gamers</dt><dd>Your team hears you, not your keyboard. Play a sound, change your voice or mute yourself with a key, without leaving the game.</dd></div>
+    <div><dt>Streamers</dt><dd>OBS gets one mic with your clean voice, your sounds and your music. The music can go down by itself while you talk, and <a href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting.streamDeckPlugin">a small plugin</a> puts mute, sounds and voices on your Stream Deck.</dd></div>
+    <div><dt>Discord friends</dt><dd>Play music from Spotify or your browser into the call, and set how loud it is for them.</dd></div>
+    <div><dt>AI users</dt><dd>Talk to ChatGPT or Claude Code during the call. Your friends do not hear that part.</dd></div>
+  </dl>
+</div></section>
+
+<section class="more" style="padding-top:0"><div class="wrap">
+  <h2>Also in the window.</h2>
+  <ul>
+    <li><svg class="i" aria-hidden="true"><use href="#wind"/></svg><h3>Noise removal</h3><p>One slider for background noise, such as your keyboard and fan. Three more for breath, rumble and room echo. Everything runs on your PC.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#robot"/></svg><h3>A real-time voice changer</h3><p>Deep, Monster, High, Chipmunk, Robot, Alien, Radio or Echo, with one click.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#music_notes"/></svg><h3>A soundboard for Discord and games</h3><p>Choose a folder. Each sound in it becomes a button your friends can hear.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#clock_counter_clockwise"/></svg><h3>The last 30 seconds</h3><p>Something funny just happened? Press a key and it is saved. Off until you switch it on.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#keyboard"/></svg><h3>Keys that work while you play</h3><p>Mute, play a sound or change your voice without leaving the game. They work in most games. The Stream Deck and OpenDeck plugin shows each preset with its icon and lights the one in use. It was not tried on a real Stream Deck yet.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#leaf"/></svg><h3>Light</h3><p>Close the window and it goes on beside the clock with about 8&nbsp;MB of memory.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#microphone_slash"/></svg><h3>It tells you when you talk while muted</h3><p>You hear a soft beep in your headphones. Your friends do not. It cannot see Discord’s own mute.</p></li>
+    <li><svg class="i" aria-hidden="true"><use href="#translate"/></svg><h3>Twelve languages</h3><p lang="und">English, العربية, Français, Español, Português, Deutsch, Italiano, Türkçe, Русский, 中文, 日本語, 한국어.</p></li>
+  </ul>
+</div></section>
+</div>
+
+<section class="violet" id="install"><div class="wrap">
+  <p id="started" role="status" tabindex="-1"></p>
+  <h2>Set it up once.</h2>
+  <ol class="steps">
+    <li><div><h3>Add the virtual mic</h3><p>A virtual mic is a mic that exists only inside your PC. MicRouting puts your clean voice into it, and Discord listens to it.</p><p>Windows does not have one, so you need VB-CABLE. It is free and made by another company, VB-Audio.</p><a class="btn" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">Open the VB-CABLE page<svg class="i" aria-hidden="true"><use href="#arrow_right"/></svg></a></div>
+      <div class="panel cue"><ul class="do"><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span>Download it for Windows and open the ZIP file.</span></li><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span>Choose <b>Extract all</b>.</span></li><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span>Right-click <b>VBCABLE_Setup_x64</b> and choose <b>Run as administrator</b>.</span></li><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span>Click <b>Install Driver</b>, then restart your PC. If you hear no sound after that, do not worry: step 3 fixes it.</span></li></ul></div></li>
+    <li><div><h3>Install MicRouting</h3><p>After the restart, open your <b>Downloads</b> folder and double-click <b>MicRouting-Setup</b>. It never asks for administrator rights.</p><p>You may see two warnings, because this small free project has no paid signature yet. Go on only if the file came from this page.</p><p><b>Your browser:</b> in Edge, click the three dots beside the file, then <b>Keep</b>, <b>Show more</b>, <b>Keep anyway</b>.</p><p><b>Windows:</b> click <b>More info</b>, then <b>Run anyway</b>. If the box says <b>Smart App Control</b>, there is no such button, and MicRouting cannot run on that PC yet.</p><a class="btn dl" href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting-Setup.exe"><svg class="i" aria-hidden="true"><use href="#download_simple"/></svg>Download MicRouting</a></div>
+      <div class="panel cue"><div class="win" aria-hidden="true"><strong>Windows protected your PC</strong><p>Microsoft Defender SmartScreen prevented an unrecognized app from starting. <u>More info</u></p><div class="r"><i></i><span>Run anyway</span></div></div><p class="cap">What it looks like. “Run anyway” shows up after you click “More info”.</p></div></li>
+    <li><div><h3>Follow “Get ready”</h3><p>MicRouting opens with four checks and helps you with each one. When all four are green, only one step is left.</p></div>
+      <div class="panel cue"><ul class="do ok"><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span><b>Virtual mic</b></span></li><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span><b>Your mic</b></span></li><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span><b>Your PC’s sound</b></span></li><li><svg class="i" aria-hidden="true"><use href="#check"/></svg><span><b>Discord, games and calls</b></span></li></ul></div></li>
+    <li><div><h3>Set up Discord, or OBS</h3><p>In their lists, the virtual mic is called <b>CABLE Output</b>. Now your friends hear the clean you.</p></div>
+      <div class="panel cue"><dl class="set"><dt>Discord</dt><dd>Settings, Voice &amp; Video</dd><dd>Input Device: <b>CABLE Output</b></dd><dd>Noise Suppression: <b>None</b>, or Discord cuts your music and sounds.</dd><dt>OBS</dt><dd>Settings, Audio</dd><dd>Mic/Auxiliary Audio: <b>CABLE Output</b>. Other mics: <b>Disabled</b>.</dd><dd>Do you send music through MicRouting? Set Desktop Audio to <b>Disabled</b> too, or viewers hear it twice, and add your game with <b>Application Audio Capture</b>.</dd></dl></div></li>
+  </ol>
+</div></section>
+
+<div class="black">
+<section class="ask"><div class="wrap">
+  <h2>Good to know.</h2>
+  <div>
+    <details open><summary>Is it really free?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes. There is no paid version, no account and no ads. VB-CABLE is free too; its makers accept donations.</p></details>
+    <details><summary>Is it safe?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Everybody can read <a href="https://github.com/Kamikazi951/MicRouting">the code</a>, and GitHub builds the installer from that same code. Your voice stays on your PC: MicRouting never uploads it. It goes online only to look for a new version, and to download it when you click Update. You can switch the looking off.</p></details>
+    <details><summary>Which programs does it work with?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Discord, games, WhatsApp, browsers, OBS: every program that uses the Windows default mic or lets you choose one. Some protected programs do not let their own sound be shared.</p></details>
+    <details><summary>How do I play music on Discord with it?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Add Spotify, your browser or another player to the map and pull a wire from it to the blue card marked <b>Main</b>. Your friends hear the music together with your voice, and a slider sets how loud. No bot is needed. With a browser they hear every tab, so its wire is off again each time MicRouting starts.</p></details>
+    <details><summary>Is it like Voicemeeter or Voicemod?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>It does the part of both that most people need, in one small app: wires you can see, a soundboard and a voice changer. Voicemeeter has more inputs and outputs, and Voicemod has many more voices.</p></details>
+    <details><summary>Can I talk to an AI while my friends are on Discord?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Yes, that is <b>Talk in private</b>. While ChatGPT, Claude Code or another program you chose listens to you, your friends do not hear your voice. When it stops, they hear you again.</p><p>That program gets your real mic, without the filters. The mute in MicRouting does not reach it, so stop its mic when you are done. If ChatGPT and Discord are both open in one browser, use the Discord app instead, or your friends still hear you.</p></details>
+    <details><summary>Does it work on a Mac, a phone or Windows 10?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Not on a Mac or a phone. It is made for 64-bit Windows 11. Windows 10 should work, but nobody has tested it yet.</p></details>
+    <details><summary>How finished is it?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>This is an early version, tested on one PC so far. If something goes wrong, <a href="https://github.com/Kamikazi951/MicRouting/issues">tell us here</a>. New versions show up inside the app with an Update button.</p></details>
+    <details><summary>How do I remove it?<svg class="i" aria-hidden="true"><use href="#plus"/></svg></summary><p>Like any program: Windows Settings, Apps, MicRouting, Uninstall. Your recordings and settings stay on the PC, and VB-CABLE is a separate program that stays too. If a program gets no sound from your mic after that, choose your real mic in its settings.</p></details>
+  </div>
+</div></section>
+<section><div class="wrap">
+  <p class="big end"><span>Free.</span> <span>Open source.</span><br><span>No account.</span> <span>No ads.</span></p>
+  <div class="get"><a class="btn dl" href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting-Setup.exe"><svg class="i" aria-hidden="true"><use href="#download_simple"/></svg>Download for Windows</a><button class="btn send" hidden><svg class="i" aria-hidden="true"><use href="#share_network"/></svg><span>Send this page to my PC</span></button><p class="fine">For Windows 11, about 11 MB.</p></div>
+</div></section>
+<footer><div class="wrap"><a href="https://github.com/Kamikazi951/MicRouting#readme">Full guide</a><a href="https://github.com/Kamikazi951/MicRouting/releases/latest/download/MicRouting.streamDeckPlugin">Stream Deck and OpenDeck plugin</a><a href="https://github.com/Kamikazi951/MicRouting">The code on GitHub</a><a href="https://github.com/Kamikazi951/MicRouting/issues">Report a problem</a>
+<small>MicRouting is an independent project. It is not connected to VB-Audio, Voicemod, Discord, Spotify, OBS, OpenAI, Anthropic, Elgato or Microsoft.</small></div></footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  // ---------- the keyboard, and the switch that stops it ----------
+  const hero = $("hero"), flip = $("flip"), keys = $("keys"), cv = $("bars"), g = cv.getContext("2d");
+  "ASDFGHJKLM".split("").forEach((c) => { const k = document.createElement("span"); k.className = "key"; k.textContent = c; keys.append(k); });
+  let hits = [], clean = true, seen = true, quiet = 1, next = 0, turn = 0, last = 0;
+  const rnd = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  const shown = () => [...keys.children].filter((k) => k.offsetWidth);
+  const press = (i) => { const all = shown(), k = all[i % all.length]; k.classList.add("down"); setTimeout(() => k.classList.remove("down"), 90); hits.push([performance.now(), (k.offsetLeft + k.offsetWidth / 2) / keys.offsetWidth]); if (hits.length > 14) hits.shift(); };
+  const set = (on) => { clean = on; flip.setAttribute("aria-checked", on); hero.classList.toggle("off", !on); };
+  const draw = (now) => {
+    const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio, 2), step = w < 600 ? 14 : 24, n = Math.floor(w / step);
+    if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = "#08070b";
+    quiet += ((clean ? 0 : 1) - quiet) * Math.min(1, (now - last) / 90); last = now;
+    for (let i = 0; i < n; i++) {
+      const x = (i + .5) * step; let a = 0;
+      for (const [t, at] of hits) a += Math.exp(-(now - t) / 150) * Math.exp(-(((x / w - at) / .11) ** 2)) * (.45 + .75 * rnd(i * 7 + (t | 0) % 13));
+      const y = 6 + Math.min(1, a) * (h - 14) * quiet, b = step * .3; g.beginPath(); g.roundRect(x - b, h - y - 4, b * 2, y, b); g.fill();
+    }
+  };
+  const loop = (now) => { if (!seen || document.hidden) return; if (now > next) { press(Math.floor(rnd(++turn) * 10)); next = now + 110 + rnd(turn + 50) * 260; } draw(now); requestAnimationFrame(loop); };
+  if (calm.matches) draw(0);
+  else {
+    set(false);
+    const again = () => { last = performance.now(); requestAnimationFrame(loop); };
+    new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (seen && !was) again(); }).observe(hero);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && seen) again(); });
+    again();
+    const auto = setTimeout(() => set(true), 3200); flip.addEventListener("click", () => clearTimeout(auto));
+  }
+  flip.addEventListener("click", () => set(!clean));
+  addEventListener("resize", () => { if (calm.matches) draw(0); });
+  addEventListener("keydown", (e) => { const i = "ASDFGHJKLM".indexOf(e.key.toUpperCase()); if (seen && !calm.matches && i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey) press(i); });
+  keys.addEventListener("pointerdown", (e) => { const i = shown().indexOf(e.target.closest(".key")); if (i >= 0 && !calm.matches) press(i); });
+
+  // ---------- the map: the same rules as the app ----------
+  const map = $("map"), ns = "http://www.w3.org/2000/svg", svg = map.insertBefore(document.createElementNS(ns, "svg"), map.firstChild); svg.setAttribute("class", "w"); svg.setAttribute("aria-hidden", "true");
+  const st = { mic: true, music: false, sounds: false, ai: false };
+  const LINES = [["mic", "main"], ["music", "main"], ["sounds", "main"], ["mic", "ai"], ["main", "dc"]];
+  const and = (l) => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l.at(-1);
+  const wires = () => {
+    const box = map.getBoundingClientRect(), down = innerWidth <= 900;
+    const at = (id, side) => { const r = $(id).getBoundingClientRect(), x = r.left - box.left, y = r.top - box.top; return side === "a" ? (down ? [x + r.width / 2, y + r.height] : [x + r.width, y + r.height / 2]) : down ? [x + r.width / 2, y] : [x, y + r.height / 2]; };
+    svg.replaceChildren(); map.querySelectorAll(".ar").forEach((e) => e.remove());
+    for (const [a, b] of LINES) {
+      let [x0, y0] = at(a, "a"), [x1, y1] = at(b, "b"), d;
+      if (down && b === "dc") x0 = x1; // straight down from the main card
+      if (down && b === "ai") { const e = 16; x0 = $("mic").offsetLeft + 18; x1 = e; d = `M${x0} ${y0}C${x0} ${y0 + 30} ${e} ${y0 + 20} ${e} ${y0 + 56}L${e} ${y1}`; }
+      else if (down) { if (b === "main") x1 = Math.max(x0, $("main").offsetLeft + 30); const m = (y1 - y0) / 2; d = `M${x0} ${y0}C${x0} ${y0 + m} ${x1} ${y1 - m} ${x1} ${y1}`; }
+      else { const m = (x1 - x0) / 2; d = `M${x0} ${y0}C${x0 + m} ${y0} ${x1 - m} ${y1} ${x1} ${y1}`; }
+      const priv = b === "ai", held = a === "mic" && b === "main" && st.ai && st.mic;
+      const on = b === "dc" ? st.music || st.sounds || (st.mic && !st.ai) : priv ? st.ai : st[a] && !held;
+      const c = priv ? "#69d68c" : b === "dc" ? "#5cbeff" : "#a396ff", p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d); p.setAttribute("stroke", on ? c : "#6b6979"); p.setAttribute("stroke-opacity", on ? .55 : .8); if (!on) p.setAttribute("stroke-dasharray", "2 9"), p.setAttribute("stroke-linecap", "round");
+      svg.append(p); if (!on) continue;
+      const len = p.getTotalLength(), n = Math.max(2, Math.round(len / 38));
+      for (let i = 0; i < n; i++) { const s = document.createElement("span"); s.className = "ar"; s.style.cssText = `border-color:${c};offset-path:path("${d}");animation-duration:${len / 46}s;animation-delay:${-i * len / 46 / n}s`; map.append(s); }
+    }
+  };
+  const show = () => {
+    for (const id of ["mic", "music", "sounds", "ai"]) $(id).setAttribute("aria-checked", st[id]);
+    const priv = st.ai, what = [st.mic && !st.ai && "your voice", st.music && "your music", st.sounds && "your sounds"].filter(Boolean);
+    $("dc").querySelector("small").textContent = what.length ? "Hears " + and(what) : "Hears nothing"; $("dc").classList.toggle("none", !what.length);
+    $("ai").classList.toggle("live", priv); $("ai").querySelector("small").textContent = priv ? "Only it hears you" : "Not listening";
+    $("mic").querySelector("small").textContent = !st.mic ? (priv ? "Muted only in MicRouting" : "Muted") : priv ? "Straight to ChatGPT" : "Cleaned first";
+    $("main").classList.toggle("none", priv); $("main").querySelector("small").textContent = priv ? "Your voice waits for ChatGPT" : "The mic your apps use";
+    $("hear").innerHTML = (priv ? "ChatGPT hears <i>your voice</i>. " : "") + "Your friends hear " + (what.length ? `<em>${and(what)}</em>.` : "nothing.");
+    const now = "" + +st.mic + +st.music + +st.sounds + (st.ai ? "p" : ""); $("pick").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === now));
+    wires();
+  };
+  for (const id of ["mic", "music", "sounds", "ai"]) $(id).addEventListener("click", () => { st[id] = !st[id]; show(); });
+  $("pick").addEventListener("click", (e) => { const s = e.target.dataset?.s; if (!s) return; [st.mic, st.music, st.sounds] = [...s].slice(0, 3).map((c) => c === "1"); st.ai = s.endsWith("p"); show(); });
+  show(); new ResizeObserver(wires).observe(map); document.fonts?.ready.then(wires);
+
+  // ---------- downloading: what comes next; and on a phone, the way to the PC ----------
+  const pc = /Windows/.test(navigator.userAgent), started = $("started");
+  document.querySelectorAll(".dl").forEach((a) => a.addEventListener("click", () => {
+    started.textContent = pc ? "Your download has started. Do step 1 while you wait." : "This file only opens on a Windows PC."; started.classList.add("on");
+    if (!a.closest("#install")) setTimeout(() => { $("install").scrollIntoView(); started.focus({ preventScroll: true }); }, 500);
+  }));
+  if (!pc) { document.querySelectorAll(".dl").forEach((a) => { a.hidden = true; }); $("size").textContent = "It runs on Windows 11. Open this page on your PC to download it."; }
+  if (!pc) document.querySelectorAll(".send").forEach((b) => { b.hidden = false; b.addEventListener("click", async () => {
+    const url = "https://kamikazi951.github.io/MicRouting/";
+    try { if (navigator.share) await navigator.share({ title: "MicRouting", url }); else { await navigator.clipboard.writeText(url); b.querySelector("span").textContent = "Link copied"; } } catch { /* closed by the user */ }
+  }); });
+})();
+</script>
+</body>
+</html>

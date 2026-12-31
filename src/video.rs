@@ -1,5 +1,5 @@
 //! A short MP4 that shows and plays the mic before and after the filters, made with Windows' own encoder.
-use crate::dsp::RATE;
+use crate::{dsp::RATE, lang::t, tr};
 use std::path::Path;
 use windows::{Win32::{Foundation::{COLORREF, RECT}, Graphics::Gdi::*, Media::MediaFoundation::*, System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW}}, core::{GUID, HRESULT, HSTRING, PCWSTR, Result, s, w}};
 
@@ -16,7 +16,7 @@ const DIM: u32 = 0xb0a6a6;
 /// Before on top, after below; each plays in turn while its bars light up. `sign`: a small line with the program's name.
 pub fn save(path: &Path, before: &[f32], after: &[f32], sign: bool) -> std::result::Result<(), String> {
     let part = path.with_extension("part.mp4");
-    let done = write(&part, before, after, sign).map_err(|e| format!("Windows could not make the video ({e}). On Windows N, install the Media Feature Pack."));
+    let done = write(&part, before, after, sign).map_err(|e| tr!("Windows could not make the video ({}). On Windows N, install the Media Feature Pack.", e));
     let done = done.and_then(|()| std::fs::rename(&part, path).map_err(|e| e.to_string()));
     if done.is_err() { let _ = std::fs::remove_file(&part); }
     done
@@ -139,7 +139,7 @@ impl Picture {
     }
     fn draw(&mut self, sides: &[Vec<f32>; 2], at: [f32; 2], second: bool, sign: bool) -> &[u8] {
         self.fill(0, 0, W, H, BACK);
-        for (i, (name, about, light, dark)) in [("BEFORE", "the mic as it is", 0x6468ff, 0x2f3170), ("AFTER", "what friends hear", 0xff96a3, 0x6e444a)].into_iter().enumerate() {
+        for (i, (name, about, light, dark)) in [("BEFORE", t("the mic as it is"), 0x6468ff, 0x2f3170), ("AFTER", t("what friends hear"), 0xff96a3, 0x6e444a)].into_iter().enumerate() {
             let (top, on) = (40 + i as i32 * 320, (i == 1) == second);
             self.fill(40, top, W - 80, 300, CARD);
             if on { self.fill(40, top, 6, 300, light); }
@@ -150,7 +150,7 @@ impl Picture {
                 self.fill(76 + k as i32 * 1128 / BARS as i32, top + 185 - h / 2, 7, h, if (k as f32 + 0.5) / BARS as f32 <= at[i] { light } else { dark });
             }
         }
-        if sign { self.text("Made with MicRouting, free for Windows", 42, 676, 22, false, DIM); }
+        if sign { self.text(t("Made with MicRouting, free for Windows"), 42, 676, 22, false, DIM); }
         // SAFETY: Windows finishes drawing first; the pixels live as long as `self`.
         unsafe { let _ = GdiFlush(); std::slice::from_raw_parts(self.pixels, (W * H * 4) as usize) }
     }

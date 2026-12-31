@@ -1,0 +1,480 @@
+Aucun son n'est arrivé à l'enregistreur.
+Vos amis s'entendraient eux-mêmes.
+Vous entendez déjà cette appli.
+Cette source n'existe plus.
+Windows garde F12 pour lui. Choisissez une autre touche.
+Windows a besoin de cette touche. Choisissez-en une autre.
+Ajoutez Ctrl ou Alt, sinon vous ne pourriez plus taper cette lettre.
+Arrêter et garder l'enregistrement
+Arrêter tous les sons
+Revenir à la voix normale
+Couper le micro
+Activer le micro
+Ouvrir MicRouting
+Quitter (votre micro virtuel devient muet)
+Touche {}
+Préréglage : {}
+Mettre à jour vers {} (le micro s'arrête un instant)
+Nouveau
+Gardez les fils, les volumes et la voix que vous avez.
+Garder
+Annuler
+Revenir à ce que vous aviez avant.
+Les paramètres expliquent où la coller.
+Copié. Collez-la maintenant dans votre deck.
+Nom et icône
+Le réglage qu'il contient ne change pas.
+Garde vos fils, volumes et voix comme maintenant.
+Un nom, comme Jeux
+Annuler
+Terminé
+Enregistrer
+Votre réglage est revenu
+Vos amis entendent tous les onglets de votre navigateur.
+{} est utilisé, avec des changements. Cliquez pour revenir à la version enregistrée. Clic droit pour plus.
+{} est utilisé. Clic droit pour le modifier.
+Passer à {}. Clic droit pour le modifier.
+Choisir {}. Clic droit pour le modifier.
+Activer
+Garder ce que vous avez changé dans {}.
+Ramener le préréglage {}.
+Ramener {} tel qu'il était enregistré avant.
+Enregistré dans {}.
+Enregistrer ici ce que j'ai maintenant
+Copier pour Stream Deck
+Supprimer
+Vous avez déjà un préréglage nommé {}.
+MicRouting se met à jour. Enregistrez quand il se rouvre.
+Ce que vous avez choisi est coupé ou à 0 % dans Routage.
+ et 
+Rien à enregistrer. Activez un son sous Quoi enregistrer.
+Rien n'a été gardé
+Activez d'abord "Garder les 30 dernières secondes" dans Enregistreur.
+Impossible de garder les dernières secondes
+Enregistrement arrêté
+Enregistrement gardé
+Enregistreur
+Enregistrez vos amis, votre micro ou une appli. Le son seulement, sans vidéo.
+Aucun son n'arrive à l'enregistreur.
+Couper le micro dans Discord n'arrête pas cet enregistrement.
+Prévenez vos amis avant de les enregistrer.
+Garder les 30 dernières secondes
+Un moment drôle vient d'arriver ? Gardez-le après coup. Utilise environ 6 Mo de mémoire en plus.
+Reste en mémoire jusqu'à ce que vous l'enregistriez. Prévenez vos amis. Choisissez une touche dans Paramètres.
+Quoi enregistrer
+coupé dans Routage
+Vos enregistrements
+Ce dossier est introuvable. Branchez son disque ou choisissez-en un autre dans Paramètres.
+Rien pour l'instant
+Vos enregistrements apparaîtront ici.
+Lire
+Les plus anciens sont dans le dossier.
+Enregistrement impossible : {}
+Enregistrement en cours, mais {} n'est pas connecté.
+Enregistrement de {}. Prévenez d'abord vos amis.
+Les {} dernières secondes sont enregistrées
+{}. Ce qui précède est enregistré.
+Arrêter et garder
+Dans ce fichier : {}
+Choisi, mais pas connecté : {}
+PAS dans ce fichier : {}
+Enregistrer
+Garder les 30 dernières secondes maintenant
+Non gardé : {}
+Enregistrer {}
+Ajouter une appli
+Ouvrir le dossier
+Routage
+Tirez depuis un point pour relier. Glissez une carte pour la déplacer.
+Pour les programmes qui vous écoutent, comme Claude Code, Codex, ChatGPT, WhatsApp, Telegram ou Zoom. Pendant que l'un d'eux vous écoute, vos amis ne vous entendent pas.
+Remettre toutes les cartes en ligne.
+Glissez vers une sortie
+Utilisent le son :
+L'ajouter au plan
+Coupé seulement dans MicRouting
+{} vous entend encore
+Coupé : personne ne vous entend
+Muet dans tous les programmes qui utilisent le micro virtuel, et dans les enregistrements.
+Changez-la dans Voix.
+Pas de son de ce micro
+Voyez dans Paramètres ce qu'il faut vérifier.
+Non connecté
+Choisissez un autre micro dans Paramètres.
+Windows bloque cette appli
+Windows ne laisse pas les autres programmes entendre cette appli.
+Connexion…
+On attend que Windows partage le son de cette appli.
+Fermée
+Se connecte toute seule quand vous l'ouvrez.
+Baisse quand vous parlez
+Joue du son
+Silence
+Actif. Cliquez pour couper partout.
+Coupé. Cliquez pour activer.
+Baisser quand je parle
+Vos amis l'entendent moins fort pendant que vous parlez. Pour vous, rien ne change.
+Le volume de tous les sons.
+Le volume pour les autres. Pour vous, rien ne change.
+Relancez son micro
+Lui seul vous entend
+Vos amis vous entendent de nouveau quand il arrête d'écouter. La musique et les sons reliés continuent.
+Prêt
+Quand il commence à écouter, vos amis ne vous entendent plus. Quand il arrête, ils vous entendent de nouveau.
+Pas installé. Cliquez ici
+Pas de son. Choisissez
+Vous seul entendez ceci
+la sortie par défaut de Windows
+Parler en privé
+Pendant que le programme choisi vous écoute, vos amis ne vous entendent pas.
+Utilise un micro
+Souvent utilisés pour parler
+Autres programmes ouverts
+Jouent du son
+Peuvent jouer du son
+Pas ici ? Jouez-y un son, ou tapez son nom en haut.
+Ranger
+{} joue directement dans le micro virtuel, donc vos amis l'entendent. Dans {}, choisissez votre casque comme sortie.
+{} écoute votre vrai micro : vos amis n'entendent ni filtres, ni effets, ni sons, et le bouton muet d'ici ne l'atteint pas. Dans {}, choisissez {} comme périphérique d'entrée.
+Voix {} active
+En pause : il a ouvert {}
+{} a été ouvert d'ici, son son passerait aussi. Fermez {} et ouvrez-le depuis le menu Démarrer.
+Envoyer vers {}
+{} actif
+Renommer
+Relier à {}
+Filtres et effets
+Choisir le micro
+Ouvrir la soundboard
+Retirer
+{} écoute
+{} applis écoutent
+Le micro virtuel : ce qu'entendent Discord, les jeux et les appels. Ils l'appellent {}. Cliquez pour voir les étapes.
+Pas un micro : ce que vous reliez ici joue dans vos oreilles. Maintenant : {}. Cliquez pour changer.
+Rechercher
+{} est coupé
+Couper ou réactiver mon micro
+Démarrer ou arrêter l'enregistrement
+Muet
+30 dernières s
+Arrêter les sons
+Préréglage
+Voix
+Son
+Paramètres
+Réglez une fois, puis oubliez.
+Raccourcis
+Appli
+À propos
+Micro virtuel
+L'utiliser dans tous les programmes
+En fait le périphérique par défaut et le périphérique de communication par défaut de Windows. Jeux, navigateurs et appels reçoivent alors votre voix propre tout seuls. Ils reçoivent aussi les applis et les sons que vous y reliez. Quand vous quittez MicRouting, votre vrai micro reprend sa place.
+Les appels utilisent un autre micro. Activez ceci pour corriger.
+Seuls les appels l'utilisent. Activez ceci pour tous les programmes.
+Windows n'a pas accepté. Faites-le à la main : paramètres Son, Enregistrement, Définir en tant que périphérique par défaut.
+Étapes pour Discord et OBS
+Dans Discord, ouvrez Paramètres, puis Voix et vidéo :
+Périphérique d'entrée
+Périphérique de sortie
+votre casque
+Suppression du bruit
+Aucune, sinon Discord coupera vos effets sonores
+Mode d'entrée
+Détection de la voix, ou gardez la touche enfoncée pendant un son
+Périphériques
+Pas de son
+Pas de son ici. Choisissez votre casque.
+Windows voit ce micro mais n'en reçoit aucun son. Un autre programme le garde peut-être, ou l'accès au micro est désactivé.
+"Accès au microphone" et "Autoriser les applications de bureau à accéder à votre microphone" doivent être activés.
+Noms
+Laissez vide pour garder le nom de Windows. Les noms tapés ici se voient seulement dans MicRouting. Pour renommer une appli ou votre micro, double-cliquez sur son nom dans Routage.
+Cliquez là-bas sur un périphérique, puis Renommer. Discord affiche le nouveau nom.
+Marchent quand un autre programme est devant, et dans la plupart des jeux. Choisissez l'action, puis appuyez sur la touche.
+Supprimer ce raccourci
+Un autre programme utilise cette touche. Choisissez-en une autre.
+Me prévenir si je parle micro coupé
+Un bip doux dans le casque et une note, quand un programme écoute. Une touche muet répond aussi par un son. MicRouting ne voit pas un micro coupé dans Discord ou OBS.
+Stream Deck et OpenDeck
+Un petit plugin pour les deux. Ses boutons montrent si vous êtes muet, si vous enregistrez ou si une voix est active.
+Stream Deck : ouvrez le fichier. OpenDeck : Plugins, puis Installer depuis un fichier. MicRouting doit être ouvert.
+Sans le plugin
+Choisissez ce que fait le bouton. La commande est copiée ; collez-la dans votre deck.
+Une commande ne peut pas contenir ce nom. Renommez-le sans signes comme ( ) & %.
+OpenDeck : ajoutez Run Command, collez dans Key down et cochez Show on key. Stream Deck : ajoutez Système, puis Ouvrir, et collez.
+Langue
+Toujours prêt
+Démarrer avec Windows
+Windows n'a pas permis ce changement.
+Démarrer avec Windows, discrètement près de l'horloge
+Fermer la fenêtre laisse votre micro actif. Si vous quittez, les programmes sur le micro virtuel n'entendent plus rien.
+Enregistrements
+Changer de dossier
+Utiliser Musique
+Petit
+Standard
+Aigu
+Un canal, 16 bits. Bien pour les voix. Environ 350 Mo par heure.
+Stéréo, 16 bits, comme un CD. Environ 700 Mo par heure.
+Stéréo, 24 bits, pour le montage. Environ 1 Go par heure.
+Un changement ici compte dès le prochain enregistrement.
+Préréglages
+Un clic change de préréglage
+Dans Routage, un clic sur un préréglage l'active tout de suite.
+Dans Routage, un clic choisit seulement. "Activer" l'utilise.
+Pas encore vérifié.
+Recherche d'une nouvelle version...
+GitHub n'a pas répondu. Vérifiez votre connexion.
+Installation. L'appli se rouvre toute seule.
+Chercher les nouvelles versions automatiquement
+Au démarrage de MicRouting, puis toutes les 6 heures. Chaque vérification pèse environ 10 Ko. Elle demande à GitHub le dernier numéro de version et n'envoie rien sur vous. Rien ne s'installe avant votre clic sur Mettre à jour.
+Voix : {}
+Son : {}
+Appuyez sur la touche pour "{}". Échap annule.
+Vérifier mon installation
+Le micro virtuel est prêt.
+VB-CABLE manque. C'est le micro virtuel gratuit que Discord écoute.
+Ouvrir la page de VB-CABLE
+Dans OBS, aucun plugin : ouvrez Paramètres, puis Audio, et choisissez {} comme Micro/Audio auxiliaire.
+Microphone
+Casque
+Vérifier l'accès au micro dans Windows
+Renommer les périphériques dans Windows
+Obtenir le plugin
+Quitter MicRouting
+Vous avez la dernière version.
+La version {} est prête à installer.
+Téléchargement de la version {}.
+Vérifier
+Nouveautés
+Préparation
+Installé.
+Installez VB-CABLE, le micro virtuel gratuit, puis redémarrez le PC.
+Votre micro
+Micro coupé. Réactivez-le.
+Il n'est pas envoyé à vos amis. Dans Routage, activez son fil et son volume.
+Votre voix arrive.
+Dites quelques mots. Si la barre ne bouge pas, choisissez un autre micro.
+Windows ne donne aucun son de ce micro. Choisissez-en un autre, ou vérifiez l'accès au micro.
+Non connecté. Branchez-le, ou choisissez-en un autre.
+Le montrer dans Routage
+Le son de votre PC
+Il va à vos amis. Choisissez où vous voulez l'entendre.
+Il ne fuit pas vers vos amis.
+Vient après le micro virtuel.
+Ils reçoivent le micro virtuel tout seuls.
+Discord, jeux et appels
+Utiliser le micro virtuel dans tous les programmes
+Windows n'a pas accepté. Voyez Paramètres.
+Tout marche. Commencer
+Fermer
+Vous pouvez rouvrir ceci dans Paramètres.
+{} utilise encore votre vrai micro. Dans ses paramètres, choisissez {} comme périphérique d'entrée.
+{} écoute le micro virtuel.
+Activez ceci, ou choisissez {} comme périphérique d'entrée dans Discord.
+Soundboard
+Cliquez sur un son pour le jouer à vos amis. Cliquez encore pour l'arrêter.
+Choisissez le dossier de vos sons
+Fichiers MP3, WAV, FLAC, M4A et OGG (Vorbis). MicRouting les lit seulement ; il ne les modifie et ne les envoie jamais.
+Volume de tous les sons
+Les amis entendent
+J'entends
+La carte Soundboard est coupée dans Routage, donc personne n'entend ces sons.
+Vous n'entendrez pas les sons. Choisissez votre casque dans Paramètres.
+Aucun son dans ce dossier
+Mettez-y des fichiers MP3, puis revenez sur cette page.
+Aucun son ne porte ce nom
+Essayez moins de lettres.
+Choisir un dossier
+Choisir un autre dossier
+Chercher de nouveaux sons
+Tout arrêter
+Dossier introuvable : {}
+Chercher parmi {} sons
+Seul votre micro change ici, jamais vos applis ni vos sons.
+Filtres
+Timbre
+Effets
+Naturel
+Propre
+Pièce bruyante
+Tout couper
+Votre mélange
+Double-cliquez pour le milieu
+Chaleur
+Un micro plus plein
+Coupé
+Changez votre voix
+Revient à Normale au redémarrage de MicRouting, pour ne jamais rejoindre un appel en robot par erreur.
+La vidéo n'a pas pu être faite.
+Écoutez-vous
+Après les changements
+Aucun micro connecté.
+Pas de son ? Choisissez votre casque dans Paramètres.
+Parlez et bougez les curseurs. Vous vous entendez avec un léger retard.
+Utilisez un casque, pas des haut-parleurs.
+Ou enregistrez et comparez
+Avant
+Après
+Réenregistrer
+Création de la vidéo…
+Dix secondes, avant puis après, prêtes à publier. Elle reste sur votre PC jusqu'à ce que vous la partagiez.
+Avec "Made with MicRouting"
+Lecture impossible. Choisissez votre casque dans Paramètres.
+Vos amis ne vous entendent pas pendant le test.
+Vous seul entendez ceci.
+Vos amis entendent cette voix. Écouter en direct ou enregistrer ici l'arrête jusqu'à la fin.
+Souffle fort ? Placez le micro un peu sur le côté de la bouche.
+Voix montée de {} dB
+Voix baissée de {} dB
+Vidéo enregistrée : {}
+Arrêter l'écoute
+Écouter en direct
+Arrêter
+Enregistrer 5 secondes
+Enregistrer en vidéo
+Installer le micro virtuel
+Vrai micro utilisé
+Micro coupé
+Parole en privé
+Micro en panne
+Test : personne n'entend
+Micro non envoyé
+Votre micro est actif
+Enregistrement en cours
+Clic droit sur cette icône pour arrêter et garder.
+MicRouting tourne toujours
+Votre micro continue. Cliquez sur cette icône pour ouvrir la fenêtre, clic droit pour quitter.
+Vérifiez votre micro
+Votre micro est revenu
+Vos amis vous entendent de nouveau.
+Votre micro a changé
+Votre micro ne donne aucun son
+Vos amis ne vous entendent pas. Les paramètres de MicRouting montrent quoi vérifier.
+Votre micro n'est pas connecté
+Vos amis ne vous entendent pas.
+Cliquez sur Mettre à jour quand vous n'êtes pas en appel.
+Clic droit sur cette icône, puis Mettre à jour quand vous n'êtes pas en appel.
+La mise à jour a échoué
+Vos amis entendent tout le son de votre PC
+Cliquez sur cette icône pour corriger.
+Enregistrement
+Arrêtez d'abord l'enregistrement
+Puis mettez à jour.
+Vous allez entendre votre micro. Utilisez un casque, pas des haut-parleurs.
+Vos amis entendent tous les onglets de ce navigateur. Cela se coupe au redémarrage de MicRouting.
+Double-cliquez pour renommer
+Automatique
+Sortie par défaut de Windows
+Mon casque
+À propos de MicRouting et de ses mises à jour
+Muet dans tous les programmes qui utilisent le micro virtuel, et dans les enregistrements. Couper dans Discord ne coupe que Discord.
+Installation
+S'installe et se rouvre tout seul. Vos amis ne vous entendent pas pendant quelques secondes.
+Cela arrive souvent après l'installation de VB-CABLE. Choisissez où vous voulez entendre votre PC.
+Windows n'a pas accepté. Dans les paramètres Son, choisissez votre casque comme sortie.
+Tous les programmes utilisent maintenant votre micro virtuel. Votre vrai micro reste : {}.
+Impossible de jouer {}. Enregistrez-le en MP3 et réessayez.
+MicRouting utilise {}. Si ce n'est pas le bon, choisissez le vôtre dans Paramètres.
+Micro utilisé : {}.
+{} ne vous entend pas.
+MicRouting {} est prêt
+Voix {}
+Impossible d'enregistrer les paramètres : {}
+À jour
+Vérification...
+Version {}
+Mettre à jour : {}
+{} Mo téléchargés
+Windows envoie tout le son de votre PC à vos amis
+Le téléchargement était abîmé. Réessayez.
+Arrêtez d'abord l'enregistrement, puis mettez à jour.
+La nouvelle version est installée, mais celle-ci est encore ouverte. Quittez-la, puis ouvrez MicRouting depuis le menu Démarrer.
+L'installation s'est arrêtée avant la fin.
+GitHub n'a pas répondu. Vérifiez votre connexion et réessayez.
+Le téléchargement est trop gros pour être correct.
+Impossible d'enregistrer le téléchargement : {}
+Windows n'a pas lancé l'installation : {}
+GitHub a répondu par l'erreur {}. Réessayez plus tard.
+le micro tel quel
+ce qu'entendent les amis
+Fait avec MicRouting, gratuit pour Windows
+Windows n'a pas pu faire la vidéo ({}). Sur Windows N, installez le Media Feature Pack.
+Bruit de fond
+Ventilateur, souffle, clavier et micro touché
+Souffle et touches
+Baisse le micro quand vous ne parlez pas
+Pops et grondements
+Air sur le micro et coups sur le bureau
+Écho de la pièce
+Rapproche le son d'une pièce vide
+Volume auto
+Monte une voix faible, retient une voix forte
+Simple
+Votre voix telle quelle
+Animateur radio
+Grave, proche et claire
+Chaude
+Douce et pleine
+Claire
+Facile à suivre en jeu
+Brillante
+Légère, avec plus d'air
+Normale
+Juste votre voix nettoyée
+Grave
+Une voix plus basse
+Monstre
+Très grave et énorme
+Une voix plus haute
+Tamia
+Petite et rapide
+Robot
+Un ton de machine
+Alien
+Pas de cette planète
+Radio
+Un vieux talkie-walkie
+Écho
+Un cri en montagne
+Graves
+Une voix plus grave
+Corps
+Baissez si le son est étouffé
+Clarté
+Des mots plus nets
+Air
+Éclat et sons en S
+Enregistrez les fils, les volumes et la voix que vous avez. Retrouvez-les ensuite en un clic.
+Cliquez pour couper. Clic droit pour retirer.
+Cliquez pour activer. Clic droit pour retirer.
+Choisir mon casque
+Vos amis sont là. Reliez-le depuis le micro virtuel.
+Glissez vers un programme qui doit entendre ce que vos amis entendent
+Envoyez-le au micro virtuel, puis reliez le micro virtuel à ce programme.
+Il utilise encore un autre micro que celui que vous avez relié. Arrêtez son micro puis relancez-le. Si cela ne suffit pas, fermez le programme et rouvrez-le, ou choisissez le micro dans ses paramètres.
+Il entend ce que vos amis entendent.
+Ce que ce programme entend. Tirez vers votre micro pour lui parler seul à seul, ou vers {} pour qu'il entende ce que vos amis entendent.
+Ne vous entend pas
+Principal
+Tout ce que vos amis entendent passe par ici. Si votre voix n'arrive pas ici, aucun programme après lui ne vous entend.
+Votre voix n'arrive pas
+En attente de {}
+{} vous écoute, donc vos amis attendent. Ils vous entendront de nouveau tout seuls quand il arrêtera.
+{} est coupé. Activez d'abord sa carte.
+Vous écoute
+Vous l'avez coupé. Votre voix, la musique et les sons n'y vont pas.
+{} est encore relié à {} et n'entend donc rien. Arrêtez son micro et relancez-le une fois, et il prendra votre micro.
+{} n'entend plus rien, et aucun autre programme sur {} non plus. Pour en garder un, tirez votre micro directement vers lui.
+Son son va déjà dans ce micro. Retirez d'abord ce fil.
+Il entend ce micro, il s'entendrait donc lui-même.
+Privé
+Son volume dans l'enregistrement.
+Mes amis m'entendent aussi
+Il m'entend
+{} vous entend aussi
+Il utilise votre vrai micro.
+En conversation
+Vous parlez avec quelqu'un dans ce programme, donc vos amis n'ont pas son son. Il reprend à la fin.
+Il a encore votre vrai micro. Dès son prochain appel ou enregistrement, il entendra ce que vos amis entendent.
+Désactivé : votre voix, la musique et les sons ne vont à personne sur ce micro.
+Désactivé : vos amis ne vous entendent pas quand il écoute. Activé : il entend ce que vos amis entendent.
+Tous les onglets de ce navigateur reçoivent maintenant votre vrai micro. Vos amis dans un autre onglet vous entendent aussi.

@@ -1,0 +1,480 @@
+No llegó ningún sonido a la grabadora.
+Tus amigos se oirían a sí mismos.
+Ya oyes esta aplicación.
+Esta fuente ya no existe.
+Windows se guarda F12. Elige otra tecla.
+Windows necesita esta tecla. Elige otra.
+Añade Ctrl o Alt, o ya no podrías escribir esa letra.
+Parar y guardar la grabación
+Parar todos los sonidos
+Volver a la voz normal
+Silenciar mi micro
+Activar mi micro
+Abrir MicRouting
+Salir (tu micro virtual queda en silencio)
+Tecla {}
+Preajuste: {}
+Actualizar a {} (el micro se para un momento)
+Nuevo
+Guarda los cables, volúmenes y voz que tienes ahora.
+Guardar
+Deshacer
+Volver a lo que tenías antes.
+Ajustes explica dónde pegarlo.
+Copiado. Pégalo ahora en tu deck.
+Nombre e icono
+Lo que contiene no cambia.
+Guarda tus cables, volúmenes y voz como están ahora.
+Un nombre, como Juegos
+Cancelar
+Listo
+Guardar preajuste
+Tu configuración ha vuelto
+Tus amigos oyen todas las pestañas de tu navegador.
+{} está en uso, con cambios. Haz clic para volver a como estaba guardado. Clic derecho para más.
+{} está en uso. Clic derecho para editarlo.
+Cambiar a {}. Clic derecho para editarlo.
+Elegir {}. Clic derecho para editarlo.
+Activar
+Guardar lo que cambiaste en {}.
+Recuperar el preajuste {}.
+Recuperar {} como estaba guardado antes.
+Guardado en {}.
+Guardar aquí lo que tengo ahora
+Copiar para Stream Deck
+Eliminar
+Ya tienes un preajuste llamado {}.
+MicRouting se está actualizando. Graba cuando se abra de nuevo.
+Lo que elegiste está apagado o al 0 % en Conexiones.
+ y 
+Nada que grabar todavía. Activa un sonido en Qué grabar.
+No se guardó nada
+Activa antes "Guardar los últimos 30 segundos" en Grabadora.
+No se pudieron guardar los últimos segundos
+Grabación detenida
+Grabación guardada
+Grabadora
+Graba a tus amigos, tu micro o cualquier aplicación. Solo sonido, sin vídeo.
+No llega sonido a la grabadora.
+Silenciar en Discord no detiene esta grabación de tu micro.
+Avisa a tus amigos antes de grabarlos.
+Guardar los últimos 30 segundos
+¿Acaba de pasar algo divertido? Guárdalo después de que pase. Usa unos 6 MB más de memoria.
+Queda en memoria hasta que lo guardes. Avisa a tus amigos. Ponle una tecla en Ajustes.
+Qué grabar
+apagado en Conexiones
+Tus grabaciones
+Esta carpeta no está disponible. Conecta su disco o elige otra en Ajustes.
+Nada todavía
+Tus grabaciones aparecerán aquí.
+Reproducir
+Las más antiguas están en la carpeta.
+No se pudo grabar: {}
+Grabando, pero {} no está conectado.
+Grabando {}. Avisa antes a tus amigos.
+Guardados los últimos {} segundos
+{}. Lo anterior está guardado.
+Parar y guardar
+En este archivo: {}
+Elegido, pero no conectado: {}
+NO en este archivo: {}
+Grabar
+Guardar ahora los últimos 30 segundos
+No se guarda: {}
+Grabar {}
+Añadir aplicación
+Abrir carpeta
+Conexiones
+Arrastra desde un punto para conectar. Arrastra una tarjeta para moverla.
+Para programas que te escuchan, como Claude Code, Codex, ChatGPT, WhatsApp, Telegram o Zoom. Mientras uno te escucha, tus amigos no te oyen.
+Vuelve a poner todas las tarjetas en fila.
+Arrastra a una salida
+Usan sonido ahora:
+Añadirla al mapa
+Silenciado solo en MicRouting
+{} todavía te oye
+Silenciado: nadie te oye
+En silencio en todos los programas que usan el micro virtual, y en las grabaciones.
+Cámbiala en Voz.
+Este micro no da sonido
+Mira en Ajustes qué revisar.
+No conectado
+Elige otro micro en Ajustes.
+Windows bloquea esta aplicación
+Windows no deja que otros programas la oigan.
+Conectando…
+Esperando a que Windows comparta el sonido de esta aplicación.
+Cerrada
+Se conecta sola cuando la abres.
+Baja mientras hablas
+Sonando
+En silencio
+Encendido. Clic para silenciar en todas partes.
+Apagado. Clic para encender.
+Bajarlo mientras hablo
+Tus amigos lo oyen más bajo mientras hablas. Lo que oyes tú no cambia.
+El volumen de todos los sonidos.
+El volumen para los demás. Lo que oyes tú no cambia.
+Reinicia su micro
+Solo él te oye
+Tus amigos te oyen otra vez cuando deja de escuchar. La música y los sonidos conectados siguen.
+Preparado
+Cuando empieza a escuchar, tus amigos dejan de oírte. Cuando para, te oyen otra vez.
+Sin instalar. Clic aquí
+Sin sonido. Elige uno
+Solo tú oyes esto
+la salida predeterminada de Windows
+Hablar en privado
+Mientras el programa que elijas te escucha, tus amigos no te oyen.
+Usa un micro ahora
+Se usan mucho para hablar
+Otros programas abiertos
+Suenan ahora
+Pueden sonar
+¿No está? Reproduce un sonido en él, o escribe su nombre arriba.
+Ordenar
+{} suena directamente en el micro virtual, así que tus amigos lo oyen. En {}, elige tus auriculares como salida.
+{} escucha tu micro real, así que tus amigos no oyen filtros, efectos ni sonidos, y el botón de silencio de aquí no le llega. En {}, elige {} como dispositivo de entrada.
+Voz {} activa
+En pausa: abrió {}
+{} se abrió desde aquí, así que su sonido también pasaría. Cierra {} y ábrelo desde el menú Inicio.
+Enviar a {}
+{} activo
+Cambiar nombre
+Conectar a {}
+Filtros y efectos
+Elegir micro
+Abrir panel de sonidos
+Quitar
+{} está escuchando
+{} aplicaciones escuchan
+El micro virtual: lo que oyen Discord, los juegos y las llamadas. Lo llaman {}. Clic para ver los pasos.
+No es un micro: lo que conectes aquí suena en tus oídos. Ahora: {}. Clic para cambiarlo.
+Buscar
+{} está apagado
+Silenciar o activar mi micro
+Empezar o parar la grabación
+Silenciar
+Últimos 30 s
+Parar sonidos
+Preajuste
+Voz
+Sonido
+Ajustes
+Configúralos una vez y olvídate.
+Atajos
+Aplicación
+Acerca de
+Micro virtual
+Usarlo en todos los programas
+Lo pone como dispositivo predeterminado y de comunicaciones en Windows. Los juegos, navegadores y llamadas reciben solos tu voz limpia, y también las aplicaciones y sonidos que conectes. Cuando sales de MicRouting, tu micro real vuelve a su sitio.
+Las llamadas usan otro micro. Activa esto para arreglarlo.
+Solo las llamadas lo usan. Activa esto para todos los programas.
+Windows no lo aceptó. Hazlo a mano: ajustes de Sonido, Grabar, Establecer como predeterminado.
+Pasos para Discord y OBS
+En Discord, abre Ajustes y luego Voz y vídeo:
+Dispositivo de entrada
+Dispositivo de salida
+tus auriculares
+Supresión de ruido
+Ninguna, o Discord cortará tus efectos de sonido
+Modo de entrada
+Actividad de voz, o mantén tu tecla mientras suena algo
+Dispositivos
+Sin sonido
+Sin sonido aquí. Elige tus auriculares.
+Windows ve este micro pero no recibe sonido. Quizá otro programa lo tiene ocupado, o el acceso al micro está desactivado.
+"Acceso al micrófono" y "Permitir que las aplicaciones de escritorio accedan al micrófono" deben estar activados.
+Nombres
+Déjalo vacío para usar el nombre de Windows. Los nombres de aquí solo se ven en MicRouting. Para renombrar una aplicación o tu micro, haz doble clic en su nombre en Conexiones.
+Haz clic allí en un dispositivo y luego en Cambiar nombre. Discord muestra el nombre nuevo.
+Funcionan con otro programa delante, y en casi todos los juegos. Elige qué hace la tecla y púlsala.
+Quitar este atajo
+Otro programa usa esta tecla. Elige otra.
+Avisarme si hablo silenciado
+Un pitido suave en tus auriculares y una nota, cuando un programa escucha. La tecla de silencio también responde con un tono. MicRouting no ve si te silencias dentro de Discord u OBS.
+Stream Deck y OpenDeck
+Un pequeño plugin para los dos. Sus botones muestran si estás silenciado, grabando o usando una voz.
+Stream Deck: abre el archivo. OpenDeck: Plugins y luego Instalar desde archivo. MicRouting debe estar abierto.
+Sin el plugin
+Elige qué hace el botón. El comando se copia; pégalo en tu deck.
+Un comando no puede llevar este nombre. Cámbialo sin signos como ( ) & %.
+OpenDeck: añade Run Command, pégalo en Key down y marca Show on key. Stream Deck: añade Sistema, luego Abrir, y pégalo.
+Idioma
+Siempre listo
+Iniciar con Windows
+Windows no permitió este cambio.
+Iniciar con Windows, discretamente junto al reloj
+Al cerrar la ventana tu micro sigue funcionando. Si sales, los programas que usan el micro virtual oyen silencio.
+Grabaciones
+Cambiar carpeta
+Usar Música
+Pequeño
+Estándar
+Aguda
+Un canal, 16 bits. Bueno para voces. Unos 350 MB por hora.
+Estéreo, 16 bits, como un CD. Unos 700 MB por hora.
+Estéreo, 24 bits, para editar después. Alrededor de 1 GB por hora.
+Los cambios valen desde la próxima grabación.
+Preajustes
+Un clic cambia el preajuste
+En Conexiones, un clic en un preajuste lo usa al momento.
+En Conexiones, un clic solo lo elige. "Activar" lo usa.
+Aún sin comprobar.
+Buscando una versión nueva...
+GitHub no respondió. Revisa tu internet.
+Instalando. Se abre de nuevo solo.
+Buscar versiones nuevas automáticamente
+Al iniciar MicRouting y luego cada 6 horas. Cada consulta son unos 10 KB. Pregunta a GitHub el número de la última versión y no envía nada sobre ti. No se instala nada hasta que pulses Actualizar.
+Voz: {}
+Sonido: {}
+Pulsa la tecla para "{}". Esc cancela.
+Revisar mi configuración
+El micro virtual está listo.
+Falta VB-CABLE. Es el micro virtual gratuito que escucha Discord.
+Abrir la página de VB-CABLE
+En OBS no hace falta plugin: abre Ajustes, luego Audio, y elige {} como Mic/Audio auxiliar.
+Micrófono
+Auriculares
+Revisar el acceso al micro en Windows
+Cambiar nombres en Windows
+Obtener el plugin
+Salir de MicRouting
+Tienes la última versión.
+La versión {} está lista para instalar.
+Descargando la versión {}.
+Comprobar ahora
+Novedades
+Prepárate
+Instalado.
+Instala VB-CABLE, el micro virtual gratuito, y reinicia el PC.
+Tu micro
+Estás silenciado. Activa tu micro.
+No se envía a tus amigos. En Conexiones, activa su cable y su volumen.
+Tu voz llega.
+Di unas palabras. Si la barra no se mueve, elige otro micro.
+Windows no recibe sonido de este micro. Elige otro o revisa el acceso al micro.
+No conectado. Conéctalo o elige otro.
+Mostrarlo en Conexiones
+El sonido de tu PC
+Va a tus amigos. Elige dónde quieres oírlo.
+No se cuela a tus amigos.
+Viene después del micro virtual.
+Reciben el micro virtual solos.
+Discord, juegos y llamadas
+Usar el micro virtual en todos los programas
+Windows no lo aceptó. Mira Ajustes.
+Todo funciona. Empezar
+Cerrar
+Puedes abrir esto otra vez en Ajustes.
+{} todavía usa tu micro real. En sus ajustes, elige {} como dispositivo de entrada.
+{} escucha el micro virtual.
+Activa esto, o elige {} como dispositivo de entrada en Discord.
+Sonidos
+Haz clic en un sonido para que lo oigan tus amigos. Otro clic lo para.
+Elige la carpeta con tus sonidos
+Archivos MP3, WAV, FLAC, M4A y OGG (Vorbis). MicRouting solo los lee; nunca los cambia ni los sube.
+Volumen de todos los sonidos
+Los amigos lo oyen
+Yo lo oigo
+La tarjeta Sonidos está apagada en Conexiones, así que nadie los oye.
+No oirás los sonidos. Elige tus auriculares en Ajustes.
+No hay sonidos en esta carpeta
+Pon algunos archivos MP3 y vuelve a esta página.
+Ningún sonido se llama así
+Prueba con menos letras.
+Elegir carpeta
+Elegir otra carpeta
+Buscar sonidos nuevos
+Parar todo
+Carpeta no encontrada: {}
+Buscar en {} sonidos
+Aquí solo cambia tu micro, nunca tus aplicaciones ni sonidos.
+Filtros
+Tono
+Efectos
+Natural
+Limpio
+Sala ruidosa
+Todo apagado
+Tu propia mezcla
+Doble clic para el centro
+Calidez
+Da cuerpo a un micro flojo
+Nada
+Cambia tu voz
+Vuelve a Normal al reiniciar MicRouting, para que nunca entres en una llamada como robot sin querer.
+No se pudo hacer el vídeo.
+Escúchate
+Después de los cambios
+Ningún micro conectado.
+¿Sin sonido? Elige tus auriculares en Ajustes.
+Habla y mueve los controles. Te oyes con un pequeño retraso.
+Usa auriculares, no altavoces.
+O graba y compara
+Antes
+Después
+Grabar otra vez
+Haciendo el vídeo…
+Diez segundos, antes y después, listos para publicar. Se queda en tu PC hasta que lo compartas.
+Con "Made with MicRouting"
+No se pudo reproducir. Elige tus auriculares en Ajustes.
+Tus amigos no te oyen mientras pruebas.
+Solo tú oyes esto.
+Tus amigos oyen esta voz ahora. Escuchar en directo o grabar aquí lo detiene hasta que termines.
+¿Respiras fuerte? Pon el micro un poco al lado de la boca.
+Subiendo tu voz {} dB
+Bajando tu voz {} dB
+Vídeo guardado: {}
+Dejar de escuchar
+Escuchar en directo
+Parar
+Grabar 5 segundos
+Guardar como vídeo
+Instala el micro virtual
+Usa tu micro real
+Estás silenciado
+Hablando en privado
+El micro no funciona
+Prueba: nadie te oye
+Tu micro no se envía
+Tu micro está activo
+Sigue grabando
+Clic derecho en este icono para parar y guardar.
+MicRouting sigue funcionando
+Tu micro sigue activo. Clic en este icono para abrir la ventana, clic derecho para salir.
+Revisa tu micro
+Tu micro ha vuelto
+Tus amigos te oyen otra vez.
+Tu micro cambió
+Tu micro no da sonido
+Tus amigos no te oyen. Los ajustes de MicRouting muestran qué revisar.
+Tu micro no está conectado
+Tus amigos no te oyen.
+Pulsa Actualizar cuando no estés en una llamada.
+Clic derecho en este icono y elige Actualizar cuando no estés en una llamada.
+La actualización falló
+Tus amigos oyen todo el sonido de tu PC
+Haz clic en este icono para arreglarlo.
+Grabando
+Para antes la grabación
+Luego actualiza.
+Oirás tu propio micro. Usa auriculares, no altavoces.
+Tus amigos oyen todas las pestañas de este navegador. Se apaga al reiniciar MicRouting.
+Doble clic para cambiar el nombre
+Automático
+Salida predeterminada de Windows
+Mis auriculares
+Acerca de MicRouting y sus actualizaciones
+En silencio en todos los programas que usan el micro virtual, y en las grabaciones. Silenciar en Discord solo silencia Discord.
+Instalando
+Se instala solo y se abre de nuevo. Tus amigos no te oyen durante unos segundos.
+Suele pasar tras instalar VB-CABLE. Elige dónde quieres oír tu PC.
+Windows no lo aceptó. En los ajustes de Sonido, elige tus auriculares como salida.
+Todos los programas usan ahora tu micro virtual. Tu micro real sigue siendo: {}.
+No se pudo reproducir {}. Guárdalo como MP3 y prueba otra vez.
+MicRouting usa {}. Si no es el correcto, elige el tuyo en Ajustes.
+Ahora se usa {}.
+{} no te oye.
+MicRouting {} está listo
+Voz {}
+No se pudieron guardar los ajustes: {}
+Al día
+Comprobando...
+Versión {}
+Actualizar a {}
+Descargados {} MB
+Windows envía todo el sonido de tu PC a tus amigos
+La descarga estaba dañada. Prueba otra vez.
+Para antes la grabación y luego actualiza.
+La versión nueva está instalada, pero esta sigue abierta. Ciérrala y abre MicRouting desde el menú Inicio.
+El instalador se detuvo antes de terminar.
+GitHub no respondió. Revisa tu internet y prueba otra vez.
+La descarga es demasiado grande para ser correcta.
+No se pudo guardar la descarga: {}
+Windows no inició el instalador: {}
+GitHub respondió con el error {}. Prueba más tarde.
+el micro tal cual
+lo que oyen los amigos
+Hecho con MicRouting, gratis para Windows
+Windows no pudo hacer el vídeo ({}). En Windows N, instala Media Feature Pack.
+Ruido de fondo
+Ventilador, soplido, teclado y roces del micro
+Respiración y teclas
+Baja el micro cuando no hablas
+Golpes y retumbos
+Aire en el micro y golpes en la mesa
+Eco de la sala
+Acerca el sonido de una sala vacía
+Volumen automático
+Sube una voz baja, contiene una alta
+Simple
+Tu voz tal cual
+Locutor de radio
+Grave, cercana y clara
+Cálida
+Suave y llena
+Clara
+Fácil de seguir en un juego
+Brillante
+Ligera, con más aire
+Normal
+Solo tu voz limpia
+Grave
+Una voz más baja
+Monstruo
+Muy grave y enorme
+Una voz más alta
+Ardilla
+Pequeña y rápida
+Robot
+Un tono plano de máquina
+Alienígena
+No es de este planeta
+Radio
+Un walkie-talkie viejo
+Eco
+Un grito en la montaña
+Graves
+Lo profunda que suenas
+Cuerpo
+Bájalo si suena sordo
+Claridad
+Palabras más claras
+Aire
+Brillo y sonidos de S
+Guarda los cables, volúmenes y voz que tienes ahora. Luego recupéralos con un clic.
+Clic para apagarlo. Clic derecho para quitarlo.
+Clic para encenderlo. Clic derecho para quitarlo.
+Elegir mis auriculares
+Tus amigos están ahí. Conéctalo desde el micro virtual.
+Arrastra a un programa que deba oír lo que oyen tus amigos
+Envíalo al micro virtual y luego conecta el micro virtual a este programa.
+Todavía usa otro micro, no el que conectaste. Para su micro y vuelve a iniciarlo. Si no basta, cierra el programa y ábrelo de nuevo, o elige el micro en sus ajustes.
+Oye lo que oyen tus amigos.
+Lo que oye este programa. Llévalo a tu micro para hablarle a solas, o a {} para que oiga lo que oyen tus amigos.
+Ahora no te oye
+Principal
+Todo lo que oyen tus amigos pasa por aquí. Si tu voz no llega aquí, ningún programa de después te oye.
+Tu voz no llega aquí
+Esperando a {}
+{} te está escuchando, así que tus amigos esperan. Te oirán otra vez solos cuando pare.
+{} está apagado. Enciende primero su tarjeta.
+Te escucha
+Lo apagaste. Tu voz, la música y los sonidos no le llegan.
+{} sigue conectado a {}, así que ahora no oye nada. Detén su micrófono e inícialo una vez, y tomará tu micrófono.
+{} ya no oye nada, ni ningún otro programa en {}. Para conservar uno, lleva tu micrófono directamente a él.
+Su sonido ya entra en este micro. Quita primero ese cable.
+Oye este micro, así que se oiría a sí mismo.
+Privado
+El volumen en la grabación.
+Mis amigos también me oyen
+Me oye
+{} también te oye
+Tiene abierto tu micro real.
+En una charla ahora
+Hablas con alguien en este programa, así que tus amigos no reciben su sonido. Sigue cuando termine la charla.
+Todavía tiene tu micro real. Desde su próxima llamada o grabación oirá lo que oyen tus amigos.
+Apagado: tu voz, la música y los sonidos no llegan a nadie en este micro.
+Apagado: tus amigos no te oyen mientras escucha. Encendido: oye lo que oyen tus amigos.
+Todas las pestañas de este navegador usan ahora tu micro real. Tus amigos en otra pestaña también te oyen.
